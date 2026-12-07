@@ -38,7 +38,9 @@ class Worker
 
     private function checkBackgroundQueue(bool $size): void
     {
-        $data = array();
+        // destinations of the batches and their line protocol records
+        $keys = [];
+        $lines = [];
         $points = 0;
 
         if ($size && $this->queue->count() < $this->writeOptions->batchSize) {
@@ -49,58 +51,37 @@ class Worker
             try {
                 $item = $this->queue->dequeue();
 
-                $key = $item->key;
-                $index = $this->existsKey($key, $data);
-
+                $index = $this->existsKey($item->key, $keys);
                 if ($index === null) {
-                    $data[] = array('key' => $key, 'data' => array());
-                    $index = array_keys($data)[count($data) - 1];
+                    $keys[] = $item->key;
+                    $lines[] = [$item->data];
+                } else {
+                    $lines[$index][] = $item->data;
                 }
-
-                $data[$index]['data'][] = $item->data;
                 $points += 1;
             } catch (Exception $e) {
                 return;
             }
         }
 
-        if (!empty($data)) {
-            $this->write($data);
+        foreach ($keys as $index => $key) {
+            $this->client->writeRaw(implode("\n", $lines[$index]), $key->precision, $key->bucket, $key->org);
         }
     }
 
     /**
-     * @param BatchItemKey $key
-     * @param array<int, array{key: BatchItemKey, data: list<string>}> $data
-     * @return int|null
+     * @param BatchItemKey[] $keys
      */
-    private function existsKey(BatchItemKey $key, array $data): ?int
+    private function existsKey(BatchItemKey $key, array $keys): ?int
     {
-        foreach ($data as $item) {
-            $itemKey = $item['key'];
+        foreach ($keys as $index => $itemKey) {
             if ($key->precision === $itemKey->precision &&
                 $key->bucket === $itemKey->bucket &&
                 $key->org === $itemKey->org) {
-                $found = array_search($item, $data, true);
-                if ($found !== false) {
-                    return $found;
-                }
+                return $index;
             }
         }
 
         return null;
-    }
-
-    /**
-     * @param array<int, array{key: BatchItemKey, data: list<string>}> $data
-     */
-    private function write(array $data): void
-    {
-        foreach ($data as $item) {
-            $key = $item['key'];
-            $payload = $item['data'];
-
-            $this->client->writeRaw(join("\n", $payload), $key->precision, $key->bucket, $key->org);
-        }
     }
 }

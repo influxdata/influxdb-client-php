@@ -186,23 +186,8 @@ parameters:
 			count: 1
 			path: src/InfluxDB2/UdpWriter.php
 
-		-
-			message: '#^Construct empty\(\) is not allowed\. Use more strict comparison\.$#'
-			identifier: empty.notAllowed
-			count: 1
-			path: src/InfluxDB2/Worker.php
 
-		-
-			message: '#^Parameter \#1 \$data of method InfluxDB2\\Worker\:\:write\(\) expects array\<int, array\{key\: InfluxDB2\\BatchItemKey, data\: list\<string\>\}\>, non\-empty\-array\<int, array\{key\?\: InfluxDB2\\BatchItemKey, data\: non\-empty\-list\<string\>\}\> given\.$#'
-			identifier: argument.type
-			count: 1
-			path: src/InfluxDB2/Worker.php
 
-		-
-			message: '#^Parameter \#2 \$data of method InfluxDB2\\Worker\:\:existsKey\(\) expects array\<int, array\{key\: InfluxDB2\\BatchItemKey, data\: list\<string\>\}\>, array\<int, array\{key\?\: InfluxDB2\\BatchItemKey, data\: list\<string\>\}\> given\.$#'
-			identifier: argument.type
-			count: 1
-			path: src/InfluxDB2/Worker.php
 
 		-
 			message: '#^Method InfluxDB2\\WriteApi\:\:addDefaultTags\(\) has parameter \$data with no value type specified in iterable type array\.$#'
