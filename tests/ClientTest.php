@@ -31,7 +31,7 @@ class ClientTest extends IntegrationBaseTestCase
         $health = $this->client->health();
 
         // message differs between cURL versions ("localhost port 8099" vs. "localhost:8099")
-        self::assertRegExp('/Failed to connect to localhost( port |:)8099/', $health->getMessage());
+        self::assertMatchesRegularExpression('/Failed to connect to localhost( port |:)8099/', $health->getMessage());
         self::assertEquals('influxdb', $health->getName());
         self::assertEquals('fail', $health->getStatus());
     }

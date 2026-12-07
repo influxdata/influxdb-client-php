@@ -319,7 +319,3 @@ parameters:
 			identifier: assign.propertyType
 			count: 1
 			path: tests/BasicTest.php
-		-
-			identifier: method.deprecated
-			count: 2
-			path: tests/DefaultApiTest.php
