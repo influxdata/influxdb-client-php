@@ -1,4 +1,14 @@
-## 3.9.0 [unreleased]
+## 3.10.0 [unreleased]
+
+### CI
+
+1. [180](https://github.com/influxdata/influxdb-client-php/pull/180): Use PHP 8.5 as reference build.
+
+### Others
+
+1. [#182](https://github.com/influxdata/influxdb-client-php/pull/182): Fix integration tests for InfluxDB 2.10 and newer cURL.
+
+## 3.9.0 [2026-08-21]
 
 ### Features
 1. [#178](https://github.com/influxdata/influxdb-client-php/pull/178): Add PHP 7.4 typehints. PHP minimum version is PHP 7.4.

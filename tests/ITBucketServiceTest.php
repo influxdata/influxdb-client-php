@@ -25,7 +25,7 @@ class ITBucketServiceTest extends IntegrationBaseTestCase
         $healthCheck = $healthService->getHealth();
         self::assertInstanceOf(HealthCheck::class, $healthCheck);
         self::assertEquals("influxdb", $healthCheck->getName());
-        self::assertEquals("ready for queries and writes", $healthCheck->getMessage());
+        self::assertEquals("pass", $healthCheck->getStatus());
     }
 
     public function testFixNanosTimeSerialization(): void
