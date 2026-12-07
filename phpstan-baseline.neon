@@ -61,12 +61,6 @@ parameters:
 			path: src/InfluxDB2/DefaultApi.php
 
 		-
-			message: '#^Instanceof between Psr\\Http\\Message\\ResponseInterface and Psr\\Http\\Message\\ResponseInterface will always evaluate to true\.$#'
-			identifier: instanceof.alwaysTrue
-			count: 1
-			path: src/InfluxDB2/DefaultApi.php
-
-		-
 			message: '#^Method InfluxDB2\\DefaultApi\:\:check\(\) has parameter \$value with no type specified\.$#'
 			identifier: missingType.parameter
 			count: 1
@@ -271,12 +265,6 @@ parameters:
 			path: src/InfluxDB2/Writer.php
 
 		-
-			message: '#^Property InfluxDB2Test\\BasicTest\:\:\$requests \(array\<int, array\{request\: Psr\\Http\\Message\\RequestInterface, response\: Psr\\Http\\Message\\ResponseInterface\|null, error\: mixed, options\: array\<mixed\>\}\>\) does not accept array\<array\{request\: Psr\\Http\\Message\\RequestInterface, response\: Psr\\Http\\Message\\ResponseInterface\|null, error\: mixed, options\: array\<mixed\>\}\>\|ArrayAccess\<int, array\{request\: Psr\\Http\\Message\\RequestInterface, response\: Psr\\Http\\Message\\ResponseInterface\|null, error\: mixed, options\: array\<mixed\>\}\>\.$#'
-			identifier: assign.propertyType
-			count: 1
-			path: tests/BasicTest.php
-
-		-
 			message: '#^Parameter object of print cannot be converted to string\.$#'
 			identifier: print.nonString
 			count: 1
@@ -293,24 +281,6 @@ parameters:
 			identifier: staticMethod.alreadyNarrowedType
 			count: 1
 			path: tests/InvokableScriptsApiTest.php
-
-		-
-			message: '''
-				#^Call to deprecated method expectWarning\(\) of class PHPUnit\\Framework\\TestCase\:
-				https\://github\.com/sebastianbergmann/phpunit/issues/5062$#
-			'''
-			identifier: method.deprecated
-			count: 1
-			path: tests/PointTest.php
-
-		-
-			message: '''
-				#^Call to deprecated method expectWarningMessage\(\) of class PHPUnit\\Framework\\TestCase\:
-				https\://github\.com/sebastianbergmann/phpunit/issues/5062$#
-			'''
-			identifier: method.deprecated
-			count: 1
-			path: tests/PointTest.php
 
 		-
 			message: '#^Parameter \#1 \$data of static method InfluxDB2\\Point\:\:fromArray\(\) expects array\{name\: string, tags\?\: array\<string, string\|Stringable\>, fields\?\: array\<string, bool\|float\|int\|string\|null\>, time\?\: DateTimeInterface\|float\|int\|null, precision\?\: ''ms''\|''ns''\|''s''\|''us''\|null\}, array\{tags\: array\{host\: ''aws'', region\: ''us''\}, fields\: array\{level\: 5, saturation\: ''99%%''\}, time\: 123\} given\.$#'
@@ -359,3 +329,12 @@ parameters:
 			identifier: argument.type
 			count: 1
 			path: tests/WriteApiTest.php
+		-
+			message: '#.*does not accept array|ArrayAccess<int, array>.*#'
+			identifier: assign.propertyType
+			count: 1
+			path: tests/BasicTest.php
+		-
+			identifier: method.deprecated
+			count: 2
+			path: tests/DefaultApiTest.php
