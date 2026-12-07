@@ -7,6 +7,7 @@
 ### Others
 
 1. [#182](https://github.com/influxdata/influxdb-client-php/pull/182): Fix integration tests for InfluxDB 2.10 and newer cURL.
+2. [#196](https://github.com/influxdata/influxdb-client-php/pull/196): Add integration tests of generated services.
 
 ## 3.9.0 [2026-08-21]
 
