@@ -10,6 +10,7 @@ use Psr\Http\Message\ResponseInterface;
  * The client of the InfluxDB 2.x that implement Query HTTP API endpoint.
  *
  * @package InfluxDB2
+ * @phpstan-import-type ClientOptionsArray from ClientOptions
  */
 class QueryApi extends DefaultApi
 {
@@ -17,9 +18,9 @@ class QueryApi extends DefaultApi
 
     /**
      * QueryApi constructor.
-     * @param ClientOptions $options
+     * @param ClientOptionsArray|ClientOptions $options client options, array is deprecated, use ClientOptions
      */
-    public function __construct(ClientOptions $options)
+    public function __construct($options)
     {
         parent::__construct($options);
         $this->DEFAULT_DIALECT = new Dialect([
@@ -108,7 +109,8 @@ class QueryApi extends DefaultApi
      */
     private function postQuery($query, ?string $org = null, ?Dialect $dialect = null): ?ResponseInterface
     {
-        $orgParam = $org ?? $this->options->org;
+        // empty string falls back to the default org from options
+        $orgParam = ($org !== null && $org !== '') ? $org : $this->options->org;
         $this->check("org", $orgParam);
 
         $payload = $this->generatePayload($query, $dialect);

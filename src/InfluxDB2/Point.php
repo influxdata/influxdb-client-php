@@ -111,7 +111,7 @@ class Point
      * @param WritePrecision::S|WritePrecision::MS|WritePrecision::US|WritePrecision::NS|null $precision the timestamp precision
      * @return Point
      */
-    public function time($time, $precision = null): Point
+    public function time($time, ?string $precision = null): Point
     {
         $this->time = $time;
         $this->precision = $precision;

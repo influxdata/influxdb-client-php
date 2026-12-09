@@ -11,6 +11,9 @@ use ReflectionClass;
 use ReflectionException;
 use RuntimeException;
 
+/**
+ * @phpstan-import-type ClientOptionsArray from ClientOptions
+ */
 class Client
 {
     /**
@@ -58,31 +61,11 @@ class Client
      * - allow_redirects: Describes the redirect behavior for requests.
      * - ipVersion: Specifies which version of IP to use, supports 4 and 6 as possible values (UDP Writer).
      *
-     * @param array{
-     *      url: string,
-     *      token: string,
-     *      bucket?: string,
-     *      org?: string,
-     *      precision?: WritePrecision::S|WritePrecision::MS|WritePrecision::US|WritePrecision::NS,
-     *      allow_redirects?: bool,
-     *      debug?: bool,
-     *      logFile?: string,
-     *      httpClient?: \Psr\Http\Client\ClientInterface,
-     *      verifySSL?: bool,
-     *      timeout?: int,
-     *      proxy?: string,
-     *      udpHost?: string,
-     *      udpPort?: int<1, 65535>,
-     *      ipVersion?: 4|6,
-     *      tags?: array<string, string>,
-     *  }|ClientOptions $options Client options
+     * @param ClientOptionsArray|ClientOptions $options Client options
      */
     public function __construct($options)
     {
-        if (!is_array($options) && !$options instanceof ClientOptions) {
-            throw new \InvalidArgumentException('Options must be an array or ClientOptions');
-        }
-        $this->options = is_array($options) ? ClientOptions::fromArray($options) : $options;
+        $this->options = ClientOptions::from($options);
     }
 
     /**

@@ -42,7 +42,7 @@ function findMyOrg(Client $client): ?Organization
     assert($orgs instanceof Organizations);
     foreach ($orgs->getOrgs() as $org) {
         assert($org instanceof Organization);
-        if ($org->getName() === $client->options["org"]) {
+        if ($org->getName() === $client->options->org) {
             return $org;
         }
     }

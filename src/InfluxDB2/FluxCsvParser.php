@@ -28,8 +28,7 @@ class FluxCsvParser
     private int $tableId = -1;
     private bool $startNewTable = false;
 
-    /** @var FluxTable */
-    private $table;
+    private ?FluxTable $table = null;
     /** @var array<int, bool|'true'|'false'> */
     private array $groups = [];
 
@@ -285,7 +284,7 @@ class FluxCsvParser
         return null;
     }
 
-    private function toValue($strVal, FluxColumn $column)
+    private function toValue(?string $strVal, FluxColumn $column)
     {
         if ($strVal === null || $strVal === '') {
             $defaultValue = $column->defaultValue;

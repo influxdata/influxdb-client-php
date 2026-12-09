@@ -16,6 +16,7 @@ use Psr\Http\Message\StreamInterface;
  * in InfluxDB Cloud.
  *
  * @package InfluxDB2
+ * @phpstan-import-type ClientOptionsArray from ClientOptions
  */
 class InvokableScriptsApi extends DefaultApi
 {
@@ -24,10 +25,10 @@ class InvokableScriptsApi extends DefaultApi
     /**
      * InvokableScriptsApi constructor.
      *
-     * @param ClientOptions $options default array options
+     * @param ClientOptionsArray|ClientOptions $options client options, array is deprecated, use ClientOptions
      * @param InvokableScriptsService $service HTTP API for Invokable Scripts
      */
-    public function __construct(ClientOptions $options, InvokableScriptsService $service)
+    public function __construct($options, InvokableScriptsService $service)
     {
         parent::__construct($options);
         $this->service = $service;
@@ -62,7 +63,7 @@ class InvokableScriptsApi extends DefaultApi
      * @param string $scriptId The ID of the script to delete. (required)
      * @return void
      */
-    public function deleteScript(string $scriptId)
+    public function deleteScript(string $scriptId): void
     {
         $this->service->deleteScriptsID($scriptId);
     }

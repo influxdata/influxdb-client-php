@@ -7,12 +7,6 @@ parameters:
 			path: examples/BucketManagementExample.php
 
 		-
-			message: '#^Cannot access offset ''org'' on InfluxDB2\\ClientOptions\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: examples/BucketManagementExample.php
-
-		-
 			message: '#^Parameter \#1 \$start of method InfluxDB2\\Model\\DeletePredicateRequest\:\:setStart\(\) expects DateTime, DateTime\|false given\.$#'
 			identifier: argument.type
 			count: 1
@@ -55,24 +49,6 @@ parameters:
 			path: src/InfluxDB2/ClientOptionsUdp.php
 
 		-
-			message: '#^Binary operation "\." between ''allow_redirects\=''\|''bucket\=''\|''debug\=''\|''httpClient\=''\|''ipVersion\=''\|''logFile\=''\|''org\=''\|''precision\=''\|''proxy\=''\|''tags\=''\|''timeout\=''\|''token\=''\|''udpHost\=''\|''udpPort\=''\|''url\=''\|''verifySSL\='' and bool\|int\|Psr\\Http\\Client\\ClientInterface\|string\|null results in an error\.$#'
-			identifier: binaryOp.invalid
-			count: 1
-			path: src/InfluxDB2/DefaultApi.php
-
-		-
-			message: '#^Method InfluxDB2\\DefaultApi\:\:check\(\) has parameter \$value with no type specified\.$#'
-			identifier: missingType.parameter
-			count: 1
-			path: src/InfluxDB2/DefaultApi.php
-
-		-
-			message: '#^Parameter \#2 \$array of function implode expects array\<string\>, array\<string, array\<string\>\|bool\|Psr\\Http\\Message\\StreamFactoryInterface\|string\> given\.$#'
-			identifier: argument.type
-			count: 1
-			path: src/InfluxDB2/DefaultApi.php
-
-		-
 			message: '#^Parameter \#3 \$responseHeaders of class InfluxDB2\\ApiException constructor expects array\<string\>\|null, array\<array\<string\>\> given\.$#'
 			identifier: argument.type
 			count: 2
@@ -105,12 +81,6 @@ parameters:
 		-
 			message: '#^Method InfluxDB2\\FluxCsvParser\:\:toValue\(\) has no return type specified\.$#'
 			identifier: missingType.return
-			count: 1
-			path: src/InfluxDB2/FluxCsvParser.php
-
-		-
-			message: '#^Method InfluxDB2\\FluxCsvParser\:\:toValue\(\) has parameter \$strVal with no type specified\.$#'
-			identifier: missingType.parameter
 			count: 1
 			path: src/InfluxDB2/FluxCsvParser.php
 
@@ -181,15 +151,6 @@ parameters:
 			path: src/InfluxDB2/UdpWriter.php
 
 		-
-			message: '#^Property InfluxDB2\\UdpWriter\:\:\$socket \(resource\|null\) does not accept resource\|false\.$#'
-			identifier: assign.propertyType
-			count: 1
-			path: src/InfluxDB2/UdpWriter.php
-
-
-
-
-		-
 			message: '#^Method InfluxDB2\\WriteApi\:\:addDefaultTags\(\) has parameter \$data with no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1
@@ -208,7 +169,7 @@ parameters:
 			path: src/InfluxDB2/WriteApi.php
 
 		-
-			message: '#^Parameter \#2 \$precision of static method InfluxDB2\\WritePayloadSerializer\:\:generatePayload\(\) expects ''ms''\|''ns''\|''s''\|''us''\|null, string given\.$#'
+			message: '#^Parameter \#2 \$precision of static method InfluxDB2\\WritePayloadSerializer\:\:generatePayload\(\) expects ''ms''\|''ns''\|''s''\|''us''\|null, non\-empty\-string given\.$#'
 			identifier: argument.type
 			count: 1
 			path: src/InfluxDB2/WriteApi.php
@@ -234,12 +195,6 @@ parameters:
 		-
 			message: '#^Method InfluxDB2\\WriteRetry\:\:retry\(\) has no return type specified\.$#'
 			identifier: missingType.return
-			count: 1
-			path: src/InfluxDB2/WriteRetry.php
-
-		-
-			message: '#^Method InfluxDB2\\WriteRetry\:\:retry\(\) has parameter \$callable with no type specified\.$#'
-			identifier: missingType.parameter
 			count: 1
 			path: src/InfluxDB2/WriteRetry.php
 
@@ -314,8 +269,3 @@ parameters:
 			identifier: argument.type
 			count: 1
 			path: tests/WriteApiTest.php
-		-
-			message: '#.*does not accept array|ArrayAccess<int, array>.*#'
-			identifier: assign.propertyType
-			count: 1
-			path: tests/BasicTest.php

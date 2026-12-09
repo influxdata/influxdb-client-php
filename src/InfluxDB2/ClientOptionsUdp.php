@@ -55,9 +55,11 @@ class ClientOptionsUdp
         }
         if (!array_key_exists('udpHost', $options)) {
             $host = parse_url($options['url'], PHP_URL_HOST);
-            if ($host === false) {
+            if (!is_string($host) || $host === '') {
                 throw new \InvalidArgumentException('url must be a valid URL');
             }
+            // IPv6 address in URL is enclosed in square brackets
+            $host = trim($host, '[]');
         } else {
             $host = $options['udpHost'];
         }

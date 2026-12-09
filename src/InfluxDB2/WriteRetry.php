@@ -55,13 +55,13 @@ class WriteRetry
         $this->options = $options;
 
         //retry timeout
-        $this->retryTimeout = (int) microtime(true) * 1000 + $maxRetryTime;
+        $this->retryTimeout = (int) (microtime(true) * 1000) + $maxRetryTime;
     }
 
     /**
      * @throws ApiException
      */
-    public function retry($callable, int $attempts = 0)
+    public function retry(callable $callable, int $attempts = 0)
     {
         try {
             return call_user_func($callable);

@@ -48,7 +48,7 @@ class FluxTable
     public function getGroupKey(): array
     {
         return array_values(array_filter($this->columns, static function (FluxColumn $column): bool {
-            return $column->group;
+            return $column->group === true;
         }));
     }
 }

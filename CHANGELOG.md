@@ -1,5 +1,19 @@
 ## 3.10.0 [unreleased]
 
+### Breaking Changes
+
+1. [#178](https://github.com/influxdata/influxdb-client-php/pull/178): PHP minimum version is PHP 7.4.
+   - Client options are represented by `InfluxDB2\ClientOptions` instead of an array. `Client::$options` is an instance
+     of `ClientOptions`, array access (e.g. `$client->options['bucket']`) is still supported, but deprecated.
+   - Constructors of `DefaultApi` and its descendants (`WriteApi`, `QueryApi`, ...) and `UdpWriter` accept
+     `ClientOptions`. Passing an array is still supported, but deprecated. Use factory methods of `Client`
+     (e.g. `Client::createWriteApi()`) or `ClientOptions::fromArray()`.
+   - `url` option must be a valid URL with scheme and host.
+
+### Features
+
+1. [#178](https://github.com/influxdata/influxdb-client-php/pull/178): Add PHP 7.4 typehints.
+
 ### CI
 
 1. [180](https://github.com/influxdata/influxdb-client-php/pull/180): Use PHP 8.5 as reference build.
@@ -9,9 +23,6 @@
 1. [#182](https://github.com/influxdata/influxdb-client-php/pull/182): Fix integration tests for InfluxDB 2.10 and newer cURL.
 
 ## 3.9.0 [2026-08-21]
-
-### Features
-1. [#178](https://github.com/influxdata/influxdb-client-php/pull/178): Add PHP 7.4 typehints. PHP minimum version is PHP 7.4.
 
 ### Bug Fixes
 1. [#170](https://github.com/influxdata/influxdb-client-php/pull/170): Fix PHP 8.5 deprecations.

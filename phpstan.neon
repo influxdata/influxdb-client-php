@@ -30,3 +30,9 @@ parameters:
             '''
             path: tests/ClientTest.php
             count: 2
+        -
+            # Guzzle 8 declares the history container as array|ArrayAccess, Guzzle 7 does not
+            identifier: assign.propertyType
+            path: tests/BasicTest.php
+            count: 1
+            reportUnmatched: false

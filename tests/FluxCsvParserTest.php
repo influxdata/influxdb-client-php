@@ -13,6 +13,19 @@ use PHPUnit\Framework\TestCase;
 
 class FluxCsvParserTest extends TestCase
 {
+    public function testGroupKeyIgnoresColumnsWithoutGroup(): void
+    {
+        $table = new FluxTable();
+        $table->columns[] = new FluxColumn(0, 'host', 'string', true);
+        $table->columns[] = new FluxColumn(1, 'value', 'long', null);
+        $table->columns[] = new FluxColumn(2, 'region', 'string', false);
+
+        $groupKey = $table->getGroupKey();
+
+        self::assertCount(1, $groupKey);
+        self::assertEquals('host', $groupKey[0]->label);
+    }
+
     public function testMultipleValues(): void
     {
         $data = "#datatype,string,long,dateTime:RFC3339,dateTime:RFC3339,string,string,string,string,long,long,string\n" .

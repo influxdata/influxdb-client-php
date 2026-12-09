@@ -18,6 +18,9 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\StreamFactoryInterface;
 use Psr\Http\Message\UriFactoryInterface;
 
+/**
+ * @phpstan-import-type ClientOptionsArray from ClientOptions
+ */
 class DefaultApi
 {
     public ClientOptions $options;
@@ -28,11 +31,11 @@ class DefaultApi
 
     /**
      * DefaultApi constructor.
-     * @param ClientOptions $options
+     * @param ClientOptionsArray|ClientOptions $options client options, array is deprecated, use ClientOptions
      */
-    public function __construct(ClientOptions $options)
+    public function __construct($options)
     {
-        $this->options = $options;
+        $this->options = ClientOptions::from($options);
 
         $guzzleHttp = "GuzzleHttp\Client";
         if ($this->options->httpClient instanceof ClientInterface) {
@@ -91,7 +94,8 @@ class DefaultApi
         ];
 
         $allow_redirects = $this->options->allowRedirects ?? true;
-        if ($allow_redirects !== false) {
+        // keep backward compatible truthiness: false, 0 and [] disable redirects
+        if ((bool) $allow_redirects) {
             $plugins[] = new Plugin\RedirectPlugin(is_array($allow_redirects) ? $allow_redirects : []);
         }
         if ($this->options->debug ?? false) {
@@ -184,23 +188,59 @@ class DefaultApi
         }
     }
 
+    /**
+     * @param string $key option name
+     * @param mixed $value option value
+     * @throws InvalidArgumentException when the value is not defined
+     * @phpstan-assert non-empty-string $value
+     */
     protected function check(string $key, $value): void
     {
-        $optionsArray = $this->options->toArray();
-        if (!isset($value) || trim($value) === '') {
+        if (!is_string($value) || trim($value) === '') {
+            $optionsArray = array_filter($this->options->toArray(), static function ($v): bool {
+                return $v !== null;
+            });
             $options = implode(', ', array_map(
-                function ($v, $k) {
-                    if (is_array($v)) {
-                        return $k . '[]=' . implode('&' . $k . '[]=', $v);
-                    } else {
-                        return $k . '=' . $v;
-                    }
-                },
-                $optionsArray,
-                array_keys($optionsArray)
+                [self::class, 'formatOption'],
+                array_keys($optionsArray),
+                $optionsArray
             ));
             throw new InvalidArgumentException("The '{$key}' should be defined as argument or default option: {$options}");
         }
+    }
+
+    /**
+     * Formats option for error message, secrets are masked.
+     *
+     * @param string $key option name
+     * @param mixed $value option value
+     */
+    private static function formatOption(string $key, $value): string
+    {
+        if ($key === 'token') {
+            return $key . '=***';
+        }
+        if (is_array($value)) {
+            return $key . '[]=' . implode('&' . $key . '[]=', array_map([self::class, 'formatValue'], $value));
+        }
+        return $key . '=' . self::formatValue($value);
+    }
+
+    /**
+     * @param mixed $value option value
+     */
+    private static function formatValue($value): string
+    {
+        if (is_bool($value)) {
+            return $value ? 'true' : 'false';
+        }
+        if (is_object($value)) {
+            return get_class($value);
+        }
+        if (is_scalar($value)) {
+            return (string) $value;
+        }
+        return is_array($value) ? 'array' : '';
     }
 
     /**

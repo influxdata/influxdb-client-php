@@ -5,6 +5,7 @@ namespace InfluxDB2;
 /**
  * Class UdpWriter
  * @package InfluxDB2
+ * @phpstan-import-type ClientOptionsArray from ClientOptions
  *
  * UDP Writer Requirements:
  * 1. Installed ext-sockets
@@ -22,24 +23,31 @@ namespace InfluxDB2;
  *   $writer = $client->createUdpWriter();
  *   // Write parameter matches WriterApi, so you can write strings, Point objects, arrays
  *   $writer->write('h2o,location=west value=33i 15');
+ *
+ * @phpstan-import-type ClientOptionsArray from ClientOptions
  */
 class UdpWriter implements Writer
 {
     public ClientOptionsUdp $options;
 
     /**
+     * Socket resource (PHP 7.4) or Socket object (PHP 8.0+), is_resource() cannot be used to check it
      * @var resource|null
      */
     protected $socket = null;
 
     /**
      * UdpWriter constructor.
-     * @param ClientOptions $options
-     * @throws \Exception
+     * @param ClientOptionsArray|ClientOptions $options client options, array is deprecated, use ClientOptions
+     * @throws \Exception when UDP options are not set
      */
-    public function __construct(ClientOptions $options)
+    public function __construct($options)
     {
-        $this->options = $options->udp;
+        $udp = ClientOptions::from($options)->udp;
+        if ($udp === null) {
+            throw new \Exception('udpPort option does not specified');
+        }
+        $this->options = $udp;
     }
 
     /**
@@ -67,26 +75,29 @@ class UdpWriter implements Writer
      */
     protected function writeSocket(string $payload)
     {
-        $bytesSent = false;
-        if (is_resource($socket = $this->getSocket())) {
-            $bytesSent = socket_sendto($socket, $payload, strlen($payload), 0, $this->options->host, $this->options->port);
-        }
-        return $bytesSent;
+        return socket_sendto(
+            $this->getSocket(),
+            $payload,
+            strlen($payload),
+            0,
+            $this->options->host,
+            $this->options->port
+        );
     }
 
     /**
      * Create (if not exists) socket to write UDP datagrams
-     * @return resource
+     * @return resource Socket resource (PHP 7.4) or Socket object (PHP 8.0+)
      * @throws \Exception
      */
     protected function getSocket()
     {
-        if (!is_resource($this->socket)) {
-            $this->socket = socket_create($this->options->getSocketDomain(), SOCK_DGRAM, SOL_UDP);
-
-            if (!is_resource($this->socket)) {
-                throw new \Exception('Unable to create socket');
+        if ($this->socket === null) {
+            $socket = socket_create($this->options->getSocketDomain(), SOCK_DGRAM, SOL_UDP);
+            if ($socket === false) {
+                throw new \Exception('Unable to create socket: ' . socket_strerror(socket_last_error()));
             }
+            $this->socket = $socket;
         }
         return $this->socket;
     }
@@ -96,7 +107,7 @@ class UdpWriter implements Writer
      */
     public function close(): void
     {
-        if (is_resource($this->socket)) {
+        if ($this->socket !== null) {
             socket_close($this->socket);
         }
 

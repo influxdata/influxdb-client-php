@@ -80,6 +80,21 @@ class DefaultApiTest extends BasicTest
         $this->writeApi->write('h2o,location=west value=33i 15');
     }
 
+    public function testInvalidArgumentMessageDoesNotContainToken(): void
+    {
+        $this->writeApi->options->org = null;
+
+        try {
+            $this->writeApi->write('h2o,location=west value=33i 15');
+            self::fail('InvalidArgumentException expected');
+        } catch (InvalidArgumentException $e) {
+            self::assertStringContainsString("The 'org' should be defined", $e->getMessage());
+            self::assertStringContainsString('bucket=my-bucket', $e->getMessage());
+            self::assertStringContainsString('token=***', $e->getMessage());
+            self::assertStringNotContainsString('my-token', $e->getMessage());
+        }
+    }
+
     public function testDefaultVerifySSL(): void
     {
         $guzzle = $this->property_value($this->property_value($this->writeApi->http, 'client'), 'httpClient');
@@ -123,6 +138,25 @@ class DefaultApiTest extends BasicTest
 
         self::assertEquals('Token my-token', $this->getHeader($this->requests[0]['request']));
         self::assertEquals('Token my-token', $this->getHeader($this->requests[1]['request']));
+    }
+
+    public function testDisabledRedirectByEmptyArray(): void
+    {
+        $this->writeApi->options->allowRedirects = [];
+        $this->writeApi->http = $this->writeApi->configuredClient(new \GuzzleHttp\Client([
+            'handler' => \GuzzleHttp\HandlerStack::create($this->mockHandler),
+        ]));
+        $this->mockHandler->append(
+            new Response(
+                307,
+                ['location' => 'http://localhost:8086']
+            ),
+            new Response(204, [], "{\"status\": \"pass\"}")
+        );
+
+        $this->expectException(ApiException::class);
+
+        $this->writeApi->write('h2o,location=west value=33i 15');
     }
 
     public function testJsonBodyWithMessageReturnsMessage(): void

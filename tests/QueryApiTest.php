@@ -36,6 +36,17 @@ class QueryApiTest extends BasicTest
         self::assertEquals(QueryApiTest::SUCCESS_DATA, $result);
     }
 
+    public function testQueryRawEmptyOrgUsesDefault(): void
+    {
+        $this->mockHandler->append(new Response(204, [], QueryApiTest::SUCCESS_DATA));
+
+        $this->queryApi->queryRaw('from(bucket:"my-bucket") |> range(start: -1h)', '');
+
+        $request = $this->mockHandler->getLastRequest();
+        self::assertNotNull($request);
+        self::assertEquals('org=my-org', $request->getUri()->getQuery());
+    }
+
     public function testQuery(): void
     {
         $this->mockHandler->append(new Response(204, [], QueryApiTest::SUCCESS_DATA));

@@ -7,6 +7,7 @@ use InfluxDB2\Model\WritePrecision;
 /**
  * Write time series data into InfluxDB.
  * @package InfluxDB2
+ * @phpstan-import-type ClientOptionsArray from ClientOptions
  */
 class WriteApi extends DefaultApi implements Writer
 {
@@ -17,7 +18,7 @@ class WriteApi extends DefaultApi implements Writer
 
     /**
      * WriteApi constructor.
-     * @param ClientOptions $options
+     * @param ClientOptionsArray|ClientOptions $options client options, array is deprecated, use ClientOptions
      * @param array{
      *      writeType?: WriteType::SYNCHRONOUS|WriteType::BATCHING,
      *      batchSize?: int,
@@ -30,15 +31,15 @@ class WriteApi extends DefaultApi implements Writer
      *  }|null $writeOptions
      * @param array<string, string>|null $pointSettings
      */
-    public function __construct(ClientOptions $options, ?array $writeOptions = null, ?array $pointSettings = null)
+    public function __construct($options, ?array $writeOptions = null, ?array $pointSettings = null)
     {
         parent::__construct($options);
         $this->writeOptions = new WriteOptions($writeOptions ?? []);
         $this->pointSettings = new PointSettings($pointSettings ?? []);
 
-        if ($options->tags !== null) {
-            foreach (array_keys($options->tags) as $key) {
-                $this->pointSettings->addDefaultTag($key, $options->tags[$key]);
+        if ($this->options->tags !== null) {
+            foreach (array_keys($this->options->tags) as $key) {
+                $this->pointSettings->addDefaultTag($key, $this->options->tags[$key]);
             }
         }
     }
@@ -70,6 +71,7 @@ class WriteApi extends DefaultApi implements Writer
      * @param string|null $bucket specifies the destination bucket for writes
      * @param string|null $org specifies the destination organization for writes
      * @throws ApiException
+     * @throws \InvalidArgumentException when precision, bucket or org is not defined
      */
     public function write($data, ?string $precision = null, ?string $bucket = null, ?string $org = null): void
     {
@@ -129,6 +131,7 @@ class WriteApi extends DefaultApi implements Writer
      * @param string|null $bucket specifies the destination bucket for writes
      * @param string|null $org specifies the destination organization for writes
      * @throws ApiException
+     * @throws \InvalidArgumentException when precision, bucket or org is not defined
      *
      * @see \InfluxDB2\Model\WritePrecision
      */
@@ -181,9 +184,9 @@ class WriteApi extends DefaultApi implements Writer
     /**
      * @param 'bucket'|'precision'|'org' $optionName
      * @param string|null $optionalValue
-     * @return string
+     * @return string|null
      */
-    private function getOption(string $optionName, ?string $optionalValue = null): string
+    private function getOption(string $optionName, ?string $optionalValue = null): ?string
     {
         switch ($optionName) {
             case 'precision':
