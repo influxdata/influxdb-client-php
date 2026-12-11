@@ -276,6 +276,7 @@ class ClientOptionsTest extends TestCase
             'false' => [false],
             'empty string' => [''],
             'zero' => [0],
+            'zero string' => ['0'],
         ];
     }
 
@@ -412,6 +413,148 @@ class ClientOptionsTest extends TestCase
 
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage($message);
+
+        new UdpWriter($options);
+    }
+
+    public function testZeroTimeoutIsKept(): void
+    {
+        $options = ClientOptions::fromArray([
+            'url' => 'http://localhost:8086',
+            'timeout' => 0,
+        ]);
+
+        // 0 means to wait indefinitely, it must not be treated as an empty value
+        self::assertSame(0.0, $options->timeout);
+    }
+
+    /**
+     * @return array<string, array{mixed, bool}>
+     */
+    public function booleanValues(): array
+    {
+        return [
+            'true string' => ['true', true],
+            'false string' => ['false', false],
+            'yes' => ['yes', true],
+            'no' => ['no', false],
+            'on' => ['on', true],
+            'off' => ['off', false],
+            'one' => [1, true],
+            'zero string' => ['0', false],
+        ];
+    }
+
+    /**
+     * @dataProvider booleanValues
+     * @param mixed $value
+     */
+    public function testBooleanValuesAreConverted($value, bool $expected): void
+    {
+        $options = ClientOptions::fromArray([
+            'url' => 'http://localhost:8086',
+            'debug' => $value,
+            'verifySSL' => $value,
+            'allow_redirects' => $value,
+        ]);
+
+        self::assertSame($expected, $options->debug);
+        self::assertSame($expected, $options->verifySSL);
+        self::assertSame($expected, $options->allowRedirects);
+    }
+
+    public function testAllowRedirectsArrayIsKept(): void
+    {
+        $options = ClientOptions::fromArray([
+            'url' => 'http://localhost:8086',
+            'allow_redirects' => ['strict' => true],
+        ]);
+
+        self::assertSame(['strict' => true], $options->allowRedirects);
+    }
+
+    public function testArrayAccessWithEmptyValueUnsetsOption(): void
+    {
+        $options = new ClientOptions('http://localhost:8086');
+        $options['bucket'] = 'my-bucket';
+        $options['bucket'] = '';
+
+        self::assertNull($options->bucket);
+        self::assertFalse(isset($options['bucket']));
+    }
+
+    public function testArrayAccessRejectsNonStringKey(): void
+    {
+        $options = new ClientOptions('http://localhost:8086');
+
+        $this->expectException(InvalidArgumentException::class);
+
+        $options[] = 'value';
+    }
+
+    public function testToNonNullArray(): void
+    {
+        $options = new ClientOptions('http://localhost:8086', 'my-token');
+        $options->udpPort = 8094;
+
+        self::assertSame(
+            ['url' => 'http://localhost:8086', 'token' => 'my-token', 'udpPort' => 8094],
+            $options->toNonNullArray()
+        );
+    }
+
+    public function testRoundTripWithAllOptions(): void
+    {
+        $options = ClientOptions::fromArray([
+            'url' => 'http://localhost:8086',
+            'token' => 'my-token',
+            'bucket' => 'my-bucket',
+            'org' => 'my-org',
+            'precision' => WritePrecision::MS,
+            'allow_redirects' => ['strict' => true],
+            'debug' => true,
+            'logFile' => 'php://stderr',
+            'verifySSL' => '/etc/ssl/certs/ca.pem',
+            'timeout' => 2.5,
+            'proxy' => ['http' => 'tcp://localhost:8125'],
+            'udpHost' => '127.0.0.1',
+            'udpPort' => 8094,
+            'ipVersion' => 4,
+            'tags' => ['id' => '1'],
+        ]);
+
+        self::assertEquals($options, ClientOptions::fromArray($options->toArray()));
+    }
+
+    public function testApiHasOwnCopyOfPassedOptions(): void
+    {
+        $options = ClientOptions::fromArray([
+            'url' => 'http://localhost:8086',
+            'bucket' => 'my-bucket',
+        ]);
+        $queryApi = new QueryApi($options);
+
+        $options->bucket = 'other-bucket';
+
+        self::assertNotSame($options, $queryApi->options);
+        self::assertEquals('my-bucket', $queryApi->options->bucket);
+    }
+
+    public function testEmptyUdpHostPropertyFallsBackToUrl(): void
+    {
+        $options = new ClientOptions('http://influxdb:8086');
+        $options->udpHost = '';
+
+        self::assertEquals('influxdb', $options->getUdpHost());
+    }
+
+    public function testUdpWriterRequiresHost(): void
+    {
+        $options = new ClientOptions('not a url');
+        $options->udpPort = 8094;
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('UDP host cannot be determined');
 
         new UdpWriter($options);
     }

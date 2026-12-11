@@ -115,6 +115,25 @@ class WriteApiTest extends BasicTest
         self::assertEquals($expected, strval($request->getBody()));
     }
 
+    public function testWriteArgumentsOverrideDefaultOptions(): void
+    {
+        $this->mockHandler->append(new Response(204), new Response(204));
+
+        $this->writeApi->write('h2o,location=west value=33i 15', WritePrecision::S, 'other-bucket', 'other-org');
+        $this->writeApi->writeRaw('h2o,location=west value=33i 15', WritePrecision::MS, 'raw-bucket', 'raw-org');
+
+        $request = $this->mockHandler->getLastRequest();
+        self::assertNotNull($request);
+        self::assertEquals(
+            'http://localhost:8086/api/v2/write?org=raw-org&bucket=raw-bucket&precision=ms',
+            strval($request->getUri())
+        );
+        self::assertEquals(
+            'http://localhost:8086/api/v2/write?org=other-org&bucket=other-bucket&precision=s',
+            strval($this->requests[0]['request']->getUri())
+        );
+    }
+
     public function testAuthorizationHeader(): void
     {
         $this->mockHandler->append(new Response(204));

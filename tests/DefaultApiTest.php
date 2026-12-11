@@ -132,6 +132,20 @@ class DefaultApiTest extends BasicTest
         $writeApi->close();
     }
 
+    public function testInvalidArgumentMessageWithoutCredentials(): void
+    {
+        $this->writeApi->options->proxy = 'http://proxy:8080';
+        $this->writeApi->options->org = null;
+
+        try {
+            $this->writeApi->write('h2o,location=west value=33i 15');
+            self::fail('InvalidArgumentException expected');
+        } catch (InvalidArgumentException $e) {
+            self::assertStringContainsString('url=http://localhost:8086', $e->getMessage());
+            self::assertStringContainsString('proxy=http://proxy:8080', $e->getMessage());
+        }
+    }
+
     public function testDefaultVerifySSL(): void
     {
         $guzzle = $this->property_value($this->property_value($this->writeApi->http, 'client'), 'httpClient');

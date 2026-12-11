@@ -165,6 +165,27 @@ class FluxCsvParserTest extends TestCase
         self::assertNull($records[1]->values['value']);
     }
 
+    public function testMappingInvalidBase64Binary(): void
+    {
+        $data = "#datatype,string,long,base64Binary\n" .
+            "#group,false,false,false\n" .
+            "#default,_result,,\n" .
+            ",result,table,value\n" .
+            ",,0,not*base64\n";
+
+        $tables = (new FluxCsvParser($data))->parse()->tables;
+
+        // base64Binary values are decoded in strict mode
+        self::assertFalse($tables[0]->records[0]->values['value']);
+    }
+
+    public function testTablesAreInitializedInStreamMode(): void
+    {
+        $parser = new FluxCsvParser("#datatype,string,long\n", true);
+
+        self::assertSame([], $parser->tables);
+    }
+
     public function testMappingDuration(): void
     {
         $data = '#datatype,string,long,dateTime:RFC3339,dateTime:RFC3339' .
