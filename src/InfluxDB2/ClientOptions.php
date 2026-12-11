@@ -124,7 +124,7 @@ class ClientOptions implements ArrayAccess
             return $value !== null &&
                 $value !== '' &&
                 ($value !== false || in_array($key, self::BOOLEAN_OPTIONS, true)) &&
-                ($value !== 0 || $key !== 'udpPort');
+                ($key !== 'udpPort' || ($value !== 0 && $value !== '0'));
         }, ARRAY_FILTER_USE_BOTH);
         if (
             array_key_exists('precision', $options) &&
