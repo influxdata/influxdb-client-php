@@ -95,6 +95,43 @@ class DefaultApiTest extends BasicTest
         }
     }
 
+    public function testInvalidArgumentMessageDoesNotContainCredentials(): void
+    {
+        $this->writeApi->options->url = 'http://user:secret@localhost:8086';
+        $this->writeApi->options->proxy = ['http' => 'http://proxy-user:proxy-secret@proxy:8080'];
+        $this->writeApi->options->org = null;
+
+        try {
+            $this->writeApi->write('h2o,location=west value=33i 15');
+            self::fail('InvalidArgumentException expected');
+        } catch (InvalidArgumentException $e) {
+            self::assertStringContainsString('url=http://***@localhost:8086', $e->getMessage());
+            self::assertStringContainsString('proxy[]=http://***@proxy:8080', $e->getMessage());
+            self::assertStringNotContainsString('secret', $e->getMessage());
+        }
+    }
+
+    public function testWithoutTokenAuthorizationHeaderIsOmitted(): void
+    {
+        $writeApi = new \InfluxDB2\WriteApi(\InfluxDB2\ClientOptions::fromArray([
+            'url' => 'http://localhost:8086',
+            'bucket' => 'my-bucket',
+            'org' => 'my-org',
+            'precision' => WritePrecision::NS,
+        ]));
+        $writeApi->http = $writeApi->configuredClient(new \GuzzleHttp\Client([
+            'handler' => \GuzzleHttp\HandlerStack::create($this->mockHandler),
+        ]));
+        $this->mockHandler->append(new Response(204));
+
+        $writeApi->write('h2o,location=west value=33i 15');
+
+        $request = $this->mockHandler->getLastRequest();
+        self::assertInstanceOf(RequestInterface::class, $request);
+        self::assertFalse($request->hasHeader('Authorization'));
+        $writeApi->close();
+    }
+
     public function testDefaultVerifySSL(): void
     {
         $guzzle = $this->property_value($this->property_value($this->writeApi->http, 'client'), 'httpClient');

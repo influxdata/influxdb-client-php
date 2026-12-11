@@ -67,6 +67,31 @@ class WriteUdpTest extends TestCase
         $client->createUdpWriter();
     }
 
+    public function testIpv6FromUrl(): void
+    {
+        if (!extension_loaded('sockets')) {
+            self::markTestSkipped('ext-sockets is not installed');
+        }
+        $server = socket_create(AF_INET6, SOCK_DGRAM, SOL_UDP);
+        if ($server === false || !@socket_bind($server, '::1', 0)) {
+            self::markTestSkipped('IPv6 loopback is not available');
+        }
+        self::assertTrue(socket_getsockname($server, $address, $port));
+        socket_set_option($server, SOL_SOCKET, SO_RCVTIMEO, ['sec' => 1, 'usec' => 0]);
+
+        // ipVersion is not set, IPv6 is detected from the host
+        $writer = new UdpWriter(ClientOptions::fromArray(['url' => 'http://[::1]:8086', 'udpPort' => $port]));
+        $writer->write('h2o,location=west value=33i 15');
+        $writer->close();
+
+        $buffer = '';
+        $bytes = socket_recvfrom($server, $buffer, 1024, 0, $address, $port);
+        socket_close($server);
+
+        self::assertEquals(30, $bytes);
+        self::assertEquals('h2o,location=west value=33i 15', $buffer);
+    }
+
     public function testValidOptions(): void
     {
         $this->expectNotToPerformAssertions();

@@ -20,11 +20,11 @@ class ClientOptionsTest extends TestCase
 
         self::assertNull($options->bucket);
         self::assertNull($options->org);
-        self::assertNull($options->udp);
+        self::assertNull($options->udpPort);
         self::assertNull($options->tags);
 
         $client = new Client($options);
-        self::assertSame($options, $client->createQueryApi()->options);
+        self::assertEquals($options, $client->createQueryApi()->options);
         $client->close();
     }
 
@@ -56,8 +56,7 @@ class ClientOptionsTest extends TestCase
             'udpPort' => 8094,
         ]);
 
-        self::assertNotNull($options->udp);
-        self::assertEquals('::1', $options->udp->host);
+        self::assertEquals('::1', $options->getUdpHost());
     }
 
     public function testArrayAccess(): void
@@ -75,7 +74,8 @@ class ClientOptionsTest extends TestCase
         self::assertEquals(WritePrecision::NS, $client->options['precision']);
         self::assertFalse($client->options['allow_redirects']);
         self::assertEquals(8094, $client->options['udpPort']);
-        self::assertEquals('localhost', $client->options['udpHost']);
+        self::assertNull($client->options['udpHost']);
+        self::assertEquals('localhost', $client->options->getUdpHost());
         self::assertTrue(isset($client->options['bucket']));
         self::assertFalse(isset($client->options['org']));
         self::assertNull($client->options['org']);
@@ -118,16 +118,302 @@ class ClientOptionsTest extends TestCase
         self::assertEquals('http://localhost:8086', (new HealthApi($options))->options->url);
 
         $udpWriter = new UdpWriter($options);
-        self::assertEquals(8094, $udpWriter->options->port);
+        self::assertEquals(8094, $udpWriter->options->udpPort);
         $udpWriter->close();
     }
 
     public function testUdpWriterRequiresUdpPort(): void
     {
         $this->expectException(\Exception::class);
-        $this->expectExceptionMessage('udpPort option does not specified');
+        $this->expectExceptionMessage('udpPort option is not specified');
 
         new UdpWriter(new ClientOptions('http://localhost:8086', 'my-token'));
+    }
+
+    public function testNumericStringsAreConverted(): void
+    {
+        $options = ClientOptions::fromArray([
+            'url' => 'http://localhost:8086',
+            'token' => 'my-token',
+            'timeout' => '2.5',
+            'udpPort' => '8094',
+            'ipVersion' => '6',
+        ]);
+
+        self::assertSame(2.5, $options->timeout);
+        self::assertSame(8094, $options->udpPort);
+        self::assertSame(6, $options->ipVersion);
+    }
+
+    public function testFloatTimeout(): void
+    {
+        $options = ClientOptions::fromArray([
+            'url' => 'http://localhost:8086',
+            'timeout' => 0.5,
+        ]);
+
+        self::assertSame(0.5, $options->timeout);
+    }
+
+    /**
+     * @return array<string, array{string, mixed}>
+     */
+    public function invalidOptionValues(): array
+    {
+        return [
+            'udpPort not numeric' => ['udpPort', 'abc'],
+            'ipVersion not numeric' => ['ipVersion', 'v6'],
+            'timeout not numeric' => ['timeout', 'abc'],
+            'timeout negative' => ['timeout', -1],
+            'token not string' => ['token', ['my-token']],
+            'bucket not string' => ['bucket', ['my-bucket']],
+            'debug not boolean' => ['debug', 'maybe'],
+            'verifySSL invalid' => ['verifySSL', 2],
+            'proxy invalid' => ['proxy', 8080],
+            'tags not array' => ['tags', 'id=1'],
+        ];
+    }
+
+    /**
+     * @dataProvider invalidOptionValues
+     * @param mixed $value
+     */
+    public function testInvalidOptionValue(string $key, $value): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        /** @phpstan-ignore argument.type (invalid value is tested) */
+        ClientOptions::fromArray([
+            'url' => 'http://localhost:8086',
+            'token' => 'my-token',
+            'udpPort' => 8094,
+            $key => $value,
+        ]);
+    }
+
+    public function testNullValuesAreIgnored(): void
+    {
+        /** @phpstan-ignore argument.type (null values are tested) */
+        $options = ClientOptions::fromArray([
+            'url' => 'http://localhost:8086',
+            'token' => null,
+            'precision' => null,
+            'httpClient' => null,
+            'timeout' => null,
+            'udpHost' => null,
+            'udpPort' => null,
+            'ipVersion' => null,
+        ]);
+
+        self::assertNull($options->token);
+        self::assertNull($options->precision);
+        self::assertNull($options->httpClient);
+        self::assertNull($options->timeout);
+        self::assertNull($options->udpHost);
+        self::assertNull($options->udpPort);
+        self::assertNull($options->ipVersion);
+    }
+
+    public function testRoundTripThroughArray(): void
+    {
+        $options = new ClientOptions('http://localhost:8086', 'my-token');
+
+        $copy = ClientOptions::fromArray($options->toArray());
+
+        self::assertEquals($options, $copy);
+    }
+
+    public function testUdpWriterWithoutToken(): void
+    {
+        $client = new Client([
+            'url' => 'http://localhost:8086',
+            'udpPort' => 8094,
+        ]);
+
+        self::assertNull($client->options->token);
+        $writer = $client->createUdpWriter();
+        self::assertEquals(8094, $writer->options->udpPort);
+        $writer->close();
+        $client->close();
+    }
+
+    public function testScalarValuesAreConverted(): void
+    {
+        /** @phpstan-ignore argument.type (loosely typed values are tested) */
+        $options = ClientOptions::fromArray([
+            'url' => 'http://localhost:8086',
+            'bucket' => 123,
+            'org' => 456,
+            'debug' => '1',
+            'verifySSL' => 0,
+        ]);
+
+        self::assertSame('123', $options->bucket);
+        self::assertSame('456', $options->org);
+        self::assertTrue($options->debug);
+        self::assertFalse($options->verifySSL);
+    }
+
+    public function testVerifySslCaBundleAndProxyArray(): void
+    {
+        $proxy = ['http' => 'tcp://localhost:8125', 'https' => 'tcp://localhost:9124', 'no' => ['.mit.edu', 'foo.com']];
+        $options = ClientOptions::fromArray([
+            'url' => 'http://localhost:8086',
+            'verifySSL' => '/etc/ssl/certs/ca.pem',
+            'proxy' => $proxy,
+        ]);
+
+        self::assertSame('/etc/ssl/certs/ca.pem', $options->verifySSL);
+        self::assertSame($proxy, $options->proxy);
+    }
+
+    /**
+     * @return array<string, array{mixed}>
+     */
+    public function emptyUdpPortValues(): array
+    {
+        return [
+            'false' => [false],
+            'empty string' => [''],
+            'zero' => [0],
+        ];
+    }
+
+    /**
+     * @dataProvider emptyUdpPortValues
+     * @param mixed $value
+     */
+    public function testEmptyUdpPortIsIgnored($value): void
+    {
+        $client = new Client([
+            'url' => 'http://localhost:8086',
+            'udpPort' => $value,
+        ]);
+
+        self::assertNull($client->options->udpPort);
+        $client->close();
+    }
+
+    public function testApisHaveOwnCopyOfOptions(): void
+    {
+        $client = new Client([
+            'url' => 'http://localhost:8086',
+            'bucket' => 'my-bucket',
+            'udpPort' => 8094,
+        ]);
+        $writeApi = $client->createWriteApi();
+        $udpWriter = $client->createUdpWriter();
+
+        $client->options['bucket'] = 'other-bucket';
+        $client->options->udpPort = 8095;
+
+        self::assertEquals('my-bucket', $writeApi->options->bucket);
+        self::assertEquals(8094, $udpWriter->options->udpPort);
+        $writeApi->close();
+        $udpWriter->close();
+        $client->close();
+    }
+
+    public function testUdpHostSetBeforeUdpPort(): void
+    {
+        $options = new ClientOptions('http://localhost:8086');
+        $options['udpHost'] = '10.0.0.5';
+        $options['udpPort'] = 8089;
+        $options['url'] = 'http://other:8086';
+
+        self::assertEquals('10.0.0.5', $options['udpHost']);
+        self::assertEquals('10.0.0.5', $options->getUdpHost());
+    }
+
+    public function testUdpHostFollowsUrl(): void
+    {
+        $options = new ClientOptions('http://localhost:8086');
+        $options->udpPort = 8089;
+        $options->url = 'http://other:8086';
+
+        self::assertEquals('other', $options->getUdpHost());
+    }
+
+    public function testEmptyValuesAreIgnored(): void
+    {
+        /** @phpstan-ignore argument.type (empty values from unset environment variables are tested) */
+        $options = ClientOptions::fromArray([
+            'url' => 'http://localhost:8086',
+            'token' => false,
+            'bucket' => false,
+            'org' => '',
+            'logFile' => '',
+            'timeout' => '',
+            'ipVersion' => false,
+            'debug' => false,
+            'verifySSL' => false,
+            'allow_redirects' => false,
+        ]);
+
+        self::assertNull($options->token);
+        self::assertNull($options->bucket);
+        self::assertNull($options->org);
+        self::assertNull($options->logFile);
+        self::assertNull($options->timeout);
+        self::assertNull($options->ipVersion);
+        self::assertFalse($options->debug);
+        self::assertFalse($options->verifySSL);
+        self::assertFalse($options->allowRedirects);
+    }
+
+    public function testAllowRedirectsIsConverted(): void
+    {
+        /** @phpstan-ignore argument.type (string value from environment variable is tested) */
+        $options = ClientOptions::fromArray([
+            'url' => 'http://localhost:8086',
+            'allow_redirects' => 'false',
+        ]);
+
+        self::assertFalse($options->allowRedirects);
+    }
+
+    public function testInvalidUdpOptionsDoNotAffectHttpApis(): void
+    {
+        $client = new Client([
+            'url' => 'http://localhost:8086',
+            'token' => 'my-token',
+            'udpPort' => 70000,
+            'ipVersion' => 5,
+        ]);
+
+        self::assertEquals('http://localhost:8086', $client->createQueryApi()->options->url);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('udpPort must be an integer between 1 and 65535');
+
+        $client->createUdpWriter();
+    }
+
+    /**
+     * @return array<string, array{int, int|null, string}>
+     */
+    public function invalidUdpWriterOptions(): array
+    {
+        return [
+            'port zero' => [0, null, 'udpPort must be an integer between 1 and 65535'],
+            'port out of range' => [70000, null, 'udpPort must be an integer between 1 and 65535'],
+            'ipVersion invalid' => [8094, 5, 'ipVersion must be 4 or 6'],
+        ];
+    }
+
+    /**
+     * @dataProvider invalidUdpWriterOptions
+     */
+    public function testUdpWriterValidatesProperties(int $port, ?int $ipVersion, string $message): void
+    {
+        $options = new ClientOptions('http://localhost:8086');
+        $options->udpPort = $port;
+        $options->ipVersion = $ipVersion;
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage($message);
+
+        new UdpWriter($options);
     }
 
     public function testInvalidOptionsType(): void

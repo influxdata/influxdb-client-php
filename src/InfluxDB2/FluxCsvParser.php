@@ -15,8 +15,8 @@ class FluxCsvParser
     private const ANNOTATION_DEFAULT = '#default';
     private const ANNOTATIONS = [self::ANNOTATION_DATATYPE, self::ANNOTATION_GROUP, self::ANNOTATION_DEFAULT];
 
-    /* @var array<int, FluxTable> $variable */
-    public array $tables;
+    /** @var array<int, FluxTable> $tables */
+    public array $tables = [];
 
     private ?StreamInterface $response;
     private bool $stream;

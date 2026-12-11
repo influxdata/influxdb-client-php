@@ -48,17 +48,20 @@ class Client
      * Client can be configured with following properties:
      *
      * - url: InfluxDB server API url (ex. http://localhost:8086).
-     * - token: auth token
+     * - token: auth token, not required for UDP Writer
      * - bucket: destination bucket for writes
      * - org: organization bucket for writes
      * - precision: precision for the unix timestamps within the body line-protocol
-     * - verifySSL: Turn on/off SSL certificate verification. Set to `false` to disable certificate verification.
+     * - verifySSL: Turn on/off SSL certificate verification. Set to `false` to disable certificate verification
+     *   or to a path to a CA bundle.
      * - debug: enable verbose logging of http requests
      * - logFile: log output
      * - tags: default tags
      * - timeout: The number of seconds to wait while trying to connect to a server. Use 0 to wait indefinitely.
      * - proxy: Pass a string to specify an HTTP proxy, or an array to specify different proxies for different protocols.
      * - allow_redirects: Describes the redirect behavior for requests.
+     * - udpHost: Host for the UDP Writer, the host from url is used when not specified.
+     * - udpPort: Port for the UDP Writer.
      * - ipVersion: Specifies which version of IP to use, supports 4 and 6 as possible values (UDP Writer).
      *
      * @param ClientOptionsArray|ClientOptions $options Client options
@@ -100,9 +103,6 @@ class Client
      */
     public function createUdpWriter(): UdpWriter
     {
-        if ($this->options->udp === null) {
-            throw new Exception('UDP options are not set');
-        }
         return new UdpWriter($this->options);
     }
 

@@ -5,7 +5,6 @@ namespace InfluxDB2;
 /**
  * Class UdpWriter
  * @package InfluxDB2
- * @phpstan-import-type ClientOptionsArray from ClientOptions
  *
  * UDP Writer Requirements:
  * 1. Installed ext-sockets
@@ -28,7 +27,11 @@ namespace InfluxDB2;
  */
 class UdpWriter implements Writer
 {
-    public ClientOptionsUdp $options;
+    public ClientOptions $options;
+    private string $host;
+    /** @var int<1, 65535> $port */
+    private int $port;
+    private int $socketDomain;
 
     /**
      * Socket resource (PHP 7.4) or Socket object (PHP 8.0+), is_resource() cannot be used to check it
@@ -40,14 +43,33 @@ class UdpWriter implements Writer
      * UdpWriter constructor.
      * @param ClientOptionsArray|ClientOptions $options client options, array is deprecated, use ClientOptions
      * @throws \Exception when UDP options are not set
+     * @throws \InvalidArgumentException when UDP options are invalid
      */
     public function __construct($options)
     {
-        $udp = ClientOptions::from($options)->udp;
-        if ($udp === null) {
-            throw new \Exception('udpPort option does not specified');
+        $this->options = clone ClientOptions::from($options);
+        if ($this->options->udpPort === null) {
+            throw new \Exception('udpPort option is not specified');
         }
-        $this->options = $udp;
+        $port = $this->options->udpPort;
+        if ($port < 1 || $port > 65535) {
+            throw new \InvalidArgumentException('udpPort must be an integer between 1 and 65535');
+        }
+        $host = $this->options->getUdpHost();
+        if ($host === null) {
+            throw new \InvalidArgumentException('UDP host cannot be determined, specify udpHost option');
+        }
+        $ipVersion = $this->options->ipVersion;
+        if ($ipVersion === null) {
+            // IPv6 is used for IPv6 address (e.g. from url http://[::1]:8086), IPv4 otherwise
+            $ipVersion = filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false ? 6 : 4;
+        }
+        if ($ipVersion !== 4 && $ipVersion !== 6) {
+            throw new \InvalidArgumentException('ipVersion must be 4 or 6');
+        }
+        $this->host = $host;
+        $this->port = $port;
+        $this->socketDomain = $ipVersion === 6 ? AF_INET6 : AF_INET;
     }
 
     /**
@@ -80,8 +102,8 @@ class UdpWriter implements Writer
             $payload,
             strlen($payload),
             0,
-            $this->options->host,
-            $this->options->port
+            $this->host,
+            $this->port
         );
     }
 
@@ -93,7 +115,7 @@ class UdpWriter implements Writer
     protected function getSocket()
     {
         if ($this->socket === null) {
-            $socket = socket_create($this->options->getSocketDomain(), SOCK_DGRAM, SOL_UDP);
+            $socket = socket_create($this->socketDomain, SOCK_DGRAM, SOL_UDP);
             if ($socket === false) {
                 throw new \Exception('Unable to create socket: ' . socket_strerror(socket_last_error()));
             }

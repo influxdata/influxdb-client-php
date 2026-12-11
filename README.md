@@ -70,25 +70,41 @@ $client = new InfluxDB2\Client([
 ]);
 ```
 
+The options can be also passed as an instance of `InfluxDB2\ClientOptions`:
+
+```php
+$options = new InfluxDB2\ClientOptions("http://localhost:8086", "my-token");
+$options->bucket = "my-bucket";
+$options->org = "my-org";
+$options->precision = InfluxDB2\Model\WritePrecision::NS;
+// UDP Writer options
+$options->udpPort = 8094;
+
+$client = new InfluxDB2\Client($options);
+```
+
+`ClientOptions::fromArray()` creates the options from an array with the keys described below and validates them.
+Accessing the options as an array (e.g. `$client->options['bucket']`) is still supported, but deprecated.
+
 #### Client Options
 
 | Option           | Description                                                                                               | Note                                    | Type                              | Default      |
 |------------------|-----------------------------------------------------------------------------------------------------------|-----------------------------------------|-----------------------------------|--------------|
 | **url**          | InfluxDB server API url (e.g. http://localhost:8086)                                                      | **required**                            | String                            | none         |
-| **token**        | Token to use for the authorization                                                                        | **required**                            | String                            | none         |
+| token            | Token to use for the authorization, required by InfluxDB with enabled authentication (not by UDP Writer)  |                                         | String                            | none         |
 | bucket           | Default destination bucket for writes                                                                     |                                         | String                            | none         |
 | org              | Default destination organization for writes                                                               |                                         | String                            | none         |
 | precision        | Default precision for the unix timestamps within the body line-protocol                                   |                                         | String                            | none         |
 | allow_redirects  | Enable HTTP redirects                                                                                     |                                         | bool                              | true         |
 | debug            | Enable verbose logging of http requests                                                                   |                                         | bool                              | false        |
-| logFile          | Default output for logs                                                                                   |                                         | bool                              | php://output |
+| logFile          | Default output for logs                                                                                   |                                         | String                            | php://output |
 | httpClient       | Configured HTTP client to use for communication with InfluxDB                                             |                                         | `Psr\Http\Client\ClientInterface` | none         |
-| verifySSL        | Turn on/off SSL certificate verification. Set to `false` to disable certificate verification.             | :warning: required `Guzzle` HTTP client | bool                              | true         |
-| timeout          | Describing the number of seconds to wait while trying to connect to a server. Use 0 to wait indefinitely. | :warning: required `Guzzle` HTTP client | int                               | 10           |
-| proxy            | specify an HTTP proxy, or an array to specify different proxies for different protocols.                  | :warning: required `Guzzle` HTTP client | string                            | none         |
+| verifySSL        | Turn on/off SSL certificate verification or specify a path to a CA bundle.                                | :warning: required `Guzzle` HTTP client | bool or String                    | true         |
+| timeout          | Describing the number of seconds to wait while trying to connect to a server. Use 0 to wait indefinitely. | :warning: required `Guzzle` HTTP client | float                             | 10           |
+| proxy            | specify an HTTP proxy, or an array to specify different proxies for different protocols.                  | :warning: required `Guzzle` HTTP client | String or array                   | none         |
 | udpPort          | Port for the UDP connection                                                                               |                                         | int                               | none         |
-| ipVersion        | You can specify the ip version                                                                            |                                         | int (4 or 6)                      | 4            |
-| udpPort          | Host for the UDP connection, otherwise udpHost will parsed from url option                                |                                         | String                            | url host     |
+| ipVersion        | You can specify the ip version, IPv6 is used for an IPv6 host when not specified                          |                                         | int (4 or 6)                      | 4            |
+| udpHost          | Host for the UDP connection, otherwise udpHost will parsed from url option                                |                                         | String                            | url host     |
 | tags             | default tags (e.g `"tags" => ['id' => '1234', 'hostname' => '${env.Hostname}'`]                           |                                         | array<String, String>             | none         |
 
 #### Custom HTTP client
@@ -541,6 +557,7 @@ UDP Writer Requirements:
 2. Since Influxdb 2.0+ does not support UDP protocol natively you need to install and configure Telegraf plugin: https://docs.influxdata.com/telegraf/v1.16/plugins/#socket_listener
 3. Extra config option passed to client: udpPort. Optionally you can specify udpHost, otherwise udpHost will parsed from url option
 4. Extra config option passed to client: ipVersion. Optionally you can specify the ip version, defaults to IPv4
+5. The token option is not required for the UDP Writer
  
 ```php
 $client = new InfluxDB2\Client(["url" => "http://localhost:8086", "token" => "my-token",

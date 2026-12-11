@@ -35,7 +35,8 @@ class DefaultApi
      */
     public function __construct($options)
     {
-        $this->options = ClientOptions::from($options);
+        // each API has its own copy of the options, as it had with the array options
+        $this->options = clone ClientOptions::from($options);
 
         $guzzleHttp = "GuzzleHttp\Client";
         if ($this->options->httpClient instanceof ClientInterface) {
@@ -86,11 +87,12 @@ class DefaultApi
      */
     public function configuredClient(ClientInterface $client): ClientInterface
     {
+        $headers = ['User-Agent' => 'influxdb-client-php/' . Client::VERSION];
+        if ($this->options->token !== null) {
+            $headers['Authorization'] = "Token {$this->options->token}";
+        }
         $plugins = [
-            new Plugin\HeaderDefaultsPlugin([
-                'User-Agent' => 'influxdb-client-php/' . Client::VERSION,
-                'Authorization' => "Token {$this->options->token}",
-            ]),
+            new Plugin\HeaderDefaultsPlugin($headers),
         ];
 
         $allow_redirects = $this->options->allowRedirects ?? true;
@@ -197,9 +199,7 @@ class DefaultApi
     protected function check(string $key, $value): void
     {
         if (!is_string($value) || trim($value) === '') {
-            $optionsArray = array_filter($this->options->toArray(), static function ($v): bool {
-                return $v !== null;
-            });
+            $optionsArray = $this->options->toNonNullArray();
             $options = implode(', ', array_map(
                 [self::class, 'formatOption'],
                 array_keys($optionsArray),
@@ -220,10 +220,30 @@ class DefaultApi
         if ($key === 'token') {
             return $key . '=***';
         }
+        if ($key === 'url' || $key === 'proxy') {
+            $value = self::maskCredentials($value);
+        }
         if (is_array($value)) {
             return $key . '[]=' . implode('&' . $key . '[]=', array_map([self::class, 'formatValue'], $value));
         }
         return $key . '=' . self::formatValue($value);
+    }
+
+    /**
+     * Masks credentials in URLs (e.g. http://user:password@proxy:8080).
+     *
+     * @param mixed $value URL or array of URLs
+     * @return mixed
+     */
+    private static function maskCredentials($value)
+    {
+        if (is_array($value)) {
+            return array_map([self::class, 'maskCredentials'], $value);
+        }
+        if (is_string($value)) {
+            return (string) preg_replace('~^([a-z][a-z0-9+.-]*://)[^/@]*@~i', '$1***@', $value);
+        }
+        return $value;
     }
 
     /**

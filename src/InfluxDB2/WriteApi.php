@@ -75,9 +75,9 @@ class WriteApi extends DefaultApi implements Writer
      */
     public function write($data, ?string $precision = null, ?string $bucket = null, ?string $org = null): void
     {
-        $precisionParam = $this->getOption("precision", $precision);
-        $bucketParam = $this->getOption("bucket", $bucket);
-        $orgParam = $this->getOption("org", $org);
+        $precisionParam = $precision ?? $this->options->precision;
+        $bucketParam = $bucket ?? $this->options->bucket;
+        $orgParam = $org ?? $this->options->org;
 
         $this->check("precision", $precisionParam);
         $this->check("bucket", $bucketParam);
@@ -137,9 +137,9 @@ class WriteApi extends DefaultApi implements Writer
      */
     public function writeRaw(string $data, ?string $precision = null, ?string $bucket = null, ?string $org = null): void
     {
-        $precisionParam = $this->getOption("precision", $precision);
-        $bucketParam = $this->getOption("bucket", $bucket);
-        $orgParam = $this->getOption("org", $org);
+        $precisionParam = $precision ?? $this->options->precision;
+        $bucketParam = $bucket ?? $this->options->bucket;
+        $orgParam = $org ?? $this->options->org;
 
         $this->check("precision", $precisionParam);
         $this->check("bucket", $bucketParam);
@@ -179,28 +179,5 @@ class WriteApi extends DefaultApi implements Writer
         }
 
         return $this->worker;
-    }
-
-    /**
-     * @param 'bucket'|'precision'|'org' $optionName
-     * @param string|null $optionalValue
-     * @return string|null
-     */
-    private function getOption(string $optionName, ?string $optionalValue = null): ?string
-    {
-        switch ($optionName) {
-            case 'precision':
-                $default = $this->options->precision;
-                break;
-            case 'bucket':
-                $default = $this->options->bucket;
-                break;
-            case 'org':
-                $default = $this->options->org;
-                break;
-            default:
-                throw new \InvalidArgumentException("Invalid option name: $optionName");
-        }
-        return $optionalValue ?? $default;
     }
 }
