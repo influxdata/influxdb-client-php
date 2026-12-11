@@ -7,31 +7,39 @@ use InfluxDB2\Model\WritePrecision;
 /**
  * Write time series data into InfluxDB.
  * @package InfluxDB2
+ * @phpstan-import-type ClientOptionsArray from ClientOptions
  */
 class WriteApi extends DefaultApi implements Writer
 {
-    public $writeOptions;
-    public $pointSettings;
-
-    /** @var Worker */
-    private $worker;
-    public $closed = false;
+    public WriteOptions $writeOptions;
+    public PointSettings $pointSettings;
+    private Worker $worker;
+    public bool $closed = false;
 
     /**
      * WriteApi constructor.
-     * @param $options
-     * @param array|null $writeOptions
-     * @param array|null $pointSettings
+     * @param ClientOptionsArray|ClientOptions $options client options, array is deprecated, use ClientOptions
+     * @param array{
+     *      writeType?: WriteType::SYNCHRONOUS|WriteType::BATCHING,
+     *      batchSize?: int,
+     *      retryInterval?: int,
+     *      maxRetries?: int,
+     *      maxRetryDelay?: int,
+     *      maxRetryTime?: int,
+     *      exponentialBase?: int,
+     *      jitterInterval?: int,
+     *  }|null $writeOptions
+     * @param array<string, string>|null $pointSettings
      */
     public function __construct($options, ?array $writeOptions = null, ?array $pointSettings = null)
     {
         parent::__construct($options);
-        $this->writeOptions = new WriteOptions($writeOptions) ?: new WriteOptions();
-        $this->pointSettings = new PointSettings($pointSettings) ?: new PointSettings();
+        $this->writeOptions = new WriteOptions($writeOptions ?? []);
+        $this->pointSettings = new PointSettings($pointSettings ?? []);
 
-        if (array_key_exists('tags', $options)) {
-            foreach (array_keys($options['tags']) as $key) {
-                $this->pointSettings->addDefaultTag($key, $options['tags'][$key]);
+        if ($this->options->tags !== null) {
+            foreach (array_keys($this->options->tags) as $key) {
+                $this->pointSettings->addDefaultTag($key, $this->options->tags[$key]);
             }
         }
     }
@@ -63,12 +71,13 @@ class WriteApi extends DefaultApi implements Writer
      * @param string|null $bucket specifies the destination bucket for writes
      * @param string|null $org specifies the destination organization for writes
      * @throws ApiException
+     * @throws \InvalidArgumentException when precision, bucket or org is not defined
      */
-    public function write($data, ?string $precision = null, ?string $bucket = null, ?string $org = null)
+    public function write($data, ?string $precision = null, ?string $bucket = null, ?string $org = null): void
     {
-        $precisionParam = $this->getOption("precision", $precision);
-        $bucketParam = $this->getOption("bucket", $bucket);
-        $orgParam = $this->getOption("org", $org);
+        $precisionParam = $precision ?? $this->options->precision;
+        $bucketParam = $bucket ?? $this->options->bucket;
+        $orgParam = $org ?? $this->options->org;
 
         $this->check("precision", $precisionParam);
         $this->check("bucket", $bucketParam);
@@ -78,18 +87,22 @@ class WriteApi extends DefaultApi implements Writer
 
         $payload = WritePayloadSerializer::generatePayload($data, $precisionParam, $bucketParam, $orgParam, $this->writeOptions->writeType);
 
-        if ($payload == null) {
+        if ($payload === null) {
             return;
         }
 
-        if (WriteType::BATCHING == $this->writeOptions->writeType) {
+        if ($payload instanceof BatchItem) {
             $this->worker()->push($payload);
         } else {
             $this->writeRaw($payload, $precisionParam, $bucketParam, $orgParam);
         }
     }
 
-    private function addDefaultTags(&$data)
+    /**
+     * @param array|Point $data
+     * @return void
+     */
+    private function addDefaultTags(&$data): void
     {
         $defaultTags = $this->pointSettings->getDefaultTags();
 
@@ -118,14 +131,15 @@ class WriteApi extends DefaultApi implements Writer
      * @param string|null $bucket specifies the destination bucket for writes
      * @param string|null $org specifies the destination organization for writes
      * @throws ApiException
+     * @throws \InvalidArgumentException when precision, bucket or org is not defined
      *
      * @see \InfluxDB2\Model\WritePrecision
      */
-    public function writeRaw(string $data, ?string $precision = null, ?string $bucket = null, ?string $org = null)
+    public function writeRaw(string $data, ?string $precision = null, ?string $bucket = null, ?string $org = null): void
     {
-        $precisionParam = $this->getOption("precision", $precision);
-        $bucketParam = $this->getOption("bucket", $bucket);
-        $orgParam = $this->getOption("org", $org);
+        $precisionParam = $precision ?? $this->options->precision;
+        $bucketParam = $bucket ?? $this->options->bucket;
+        $orgParam = $org ?? $this->options->org;
 
         $this->check("precision", $precisionParam);
         $this->check("bucket", $bucketParam);
@@ -147,7 +161,7 @@ class WriteApi extends DefaultApi implements Writer
             $this->post($data, "/api/v2/write", $queryParams);
         });
     }
-    public function close()
+    public function close(): void
     {
         $this->closed = true;
 
@@ -165,10 +179,5 @@ class WriteApi extends DefaultApi implements Writer
         }
 
         return $this->worker;
-    }
-
-    private function getOption(string $optionName, ?string $precision = null): string
-    {
-        return $precision ?? $this->options["$optionName"];
     }
 }

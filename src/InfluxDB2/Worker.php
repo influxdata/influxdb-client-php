@@ -7,13 +7,12 @@ use SplQueue;
 
 class Worker
 {
-    /** @var WriteApi */
-    private $client;
+    private WriteApi $client;
+    /** @var SplQueue<BatchItem> */
+    private SplQueue $queue;
+    private WriteOptions $writeOptions;
 
-    private $queue;
-    private $writeOptions;
-
-    public function __construct($client)
+    public function __construct(WriteApi $client)
     {
         $this->client = $client;
         $this->writeOptions = $client->writeOptions;
@@ -21,7 +20,7 @@ class Worker
         $this->queue = new SplQueue();
     }
 
-    public function push($payload)
+    public function push(BatchItem $payload): void
     {
         $this->queue->enqueue($payload);
 
@@ -30,67 +29,59 @@ class Worker
         }
     }
 
-    public function flush()
+    public function flush(): void
     {
-        while ($this->queue->count() != 0) {
+        while ($this->queue->count() !== 0) {
             $this->checkBackgroundQueue(false);
         }
     }
 
-    private function checkBackgroundQueue(bool $size)
+    private function checkBackgroundQueue(bool $size): void
     {
-        $data = array();
+        // destinations of the batches and their line protocol records
+        $keys = [];
+        $lines = [];
         $points = 0;
 
         if ($size && $this->queue->count() < $this->writeOptions->batchSize) {
             return;
         }
 
-        while (($points < $this->writeOptions->batchSize) && $this->queue->count() != 0) {
+        while (($points < $this->writeOptions->batchSize) && $this->queue->count() !== 0) {
             try {
                 $item = $this->queue->dequeue();
 
-                $key = $item->key;
-                $index = $this->existsKey($key, $data);
-
+                $index = $this->existsKey($item->key, $keys);
                 if ($index === null) {
-                    $data[] = array('key' => $key, 'data' => array());
-                    $index = array_keys($data)[count($data)-1];
+                    $keys[] = $item->key;
+                    $lines[] = [$item->data];
+                } else {
+                    $lines[$index][] = $item->data;
                 }
-
-                $data[$index]['data'][] = $item->data;
                 $points += 1;
             } catch (Exception $e) {
                 return;
             }
         }
 
-        if (!empty($data)) {
-            $this->write($data);
+        foreach ($keys as $index => $key) {
+            $this->client->writeRaw(implode("\n", $lines[$index]), $key->precision, $key->bucket, $key->org);
         }
     }
 
-    private function existsKey($key, $data): ?int
+    /**
+     * @param BatchItemKey[] $keys
+     */
+    private function existsKey(BatchItemKey $key, array $keys): ?int
     {
-        foreach ($data as $item) {
-            $itemKey = $item['key'];
+        foreach ($keys as $index => $itemKey) {
             if ($key->precision === $itemKey->precision &&
                 $key->bucket === $itemKey->bucket &&
                 $key->org === $itemKey->org) {
-                return array_search($item, $data);
+                return $index;
             }
         }
 
         return null;
-    }
-
-    private function write($data)
-    {
-        foreach ($data as $item) {
-            $key = $item['key'];
-            $payload = $item['data'];
-
-            $this->client->writeRaw(join("\n", $payload), $key->precision, $key->bucket, $key->org);
-        }
     }
 }

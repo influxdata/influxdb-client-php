@@ -5,13 +5,16 @@ namespace InfluxDB2;
 use Exception;
 use InfluxDB2\Model\HealthCheck;
 
+/**
+ * @phpstan-import-type ClientOptionsArray from ClientOptions
+ */
 class HealthApi extends DefaultApi
 {
     /**
      * HealthApi constructor.
-     * @param array $options
+     * @param ClientOptionsArray|ClientOptions $options client options, array is deprecated, use ClientOptions
      */
-    public function __construct(array $options)
+    public function __construct($options)
     {
         parent::__construct($options);
     }

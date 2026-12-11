@@ -2,12 +2,12 @@
 
 namespace InfluxDB2Test;
 
-use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response;
 use InfluxDB2\ApiException;
 use InfluxDB2\Client;
 use InfluxDB2\Model\WritePrecision;
 use InvalidArgumentException;
+use Psr\Http\Message\RequestInterface;
 use ReflectionObject;
 
 require_once('BasicTest.php');
@@ -21,6 +21,7 @@ class DefaultApiTest extends BasicTest
 
         $request = $this->mockHandler->getLastRequest();
 
+        self::assertInstanceOf(RequestInterface::class, $request);
         self::assertStringStartsWith(
             'influxdb-client-php/',
             strval($request->getHeader("User-Agent")[0])
@@ -34,6 +35,7 @@ class DefaultApiTest extends BasicTest
 
         $request = $this->mockHandler->getLastRequest();
 
+        self::assertInstanceOf(RequestInterface::class, $request);
         self::assertEquals('http://localhost:8086/api/v2/write?org=my-org&bucket=my-bucket&precision=ns', strval($request->getUri()));
 
         $this->tearDown();
@@ -44,6 +46,7 @@ class DefaultApiTest extends BasicTest
 
         $request = $this->mockHandler->getLastRequest();
 
+        self::assertInstanceOf(RequestInterface::class, $request);
         self::assertEquals('http://localhost:8086/api/v2/write?org=my-org&bucket=my-bucket&precision=ns', strval($request->getUri()));
     }
 
@@ -70,17 +73,84 @@ class DefaultApiTest extends BasicTest
     {
         $this->mockHandler->append(new Response(204));
 
-        $this->writeApi->options["org"] = '';
+        $this->writeApi->options->org = '';
 
         $this->expectException(InvalidArgumentException::class);
 
         $this->writeApi->write('h2o,location=west value=33i 15');
     }
 
+    public function testInvalidArgumentMessageDoesNotContainToken(): void
+    {
+        $this->writeApi->options->org = null;
+
+        try {
+            $this->writeApi->write('h2o,location=west value=33i 15');
+            self::fail('InvalidArgumentException expected');
+        } catch (InvalidArgumentException $e) {
+            self::assertStringContainsString("The 'org' should be defined", $e->getMessage());
+            self::assertStringContainsString('bucket=my-bucket', $e->getMessage());
+            self::assertStringContainsString('token=***', $e->getMessage());
+            self::assertStringNotContainsString('my-token', $e->getMessage());
+        }
+    }
+
+    public function testInvalidArgumentMessageDoesNotContainCredentials(): void
+    {
+        $this->writeApi->options->url = 'http://user:secret@localhost:8086';
+        $this->writeApi->options->proxy = ['http' => 'http://proxy-user:proxy-secret@proxy:8080'];
+        $this->writeApi->options->org = null;
+
+        try {
+            $this->writeApi->write('h2o,location=west value=33i 15');
+            self::fail('InvalidArgumentException expected');
+        } catch (InvalidArgumentException $e) {
+            self::assertStringContainsString('url=http://***@localhost:8086', $e->getMessage());
+            self::assertStringContainsString('proxy[]=http://***@proxy:8080', $e->getMessage());
+            self::assertStringNotContainsString('secret', $e->getMessage());
+        }
+    }
+
+    public function testWithoutTokenAuthorizationHeaderIsOmitted(): void
+    {
+        $writeApi = new \InfluxDB2\WriteApi(\InfluxDB2\ClientOptions::fromArray([
+            'url' => 'http://localhost:8086',
+            'bucket' => 'my-bucket',
+            'org' => 'my-org',
+            'precision' => WritePrecision::NS,
+        ]));
+        $writeApi->http = $writeApi->configuredClient(new \GuzzleHttp\Client([
+            'handler' => \GuzzleHttp\HandlerStack::create($this->mockHandler),
+        ]));
+        $this->mockHandler->append(new Response(204));
+
+        $writeApi->write('h2o,location=west value=33i 15');
+
+        $request = $this->mockHandler->getLastRequest();
+        self::assertInstanceOf(RequestInterface::class, $request);
+        self::assertFalse($request->hasHeader('Authorization'));
+        $writeApi->close();
+    }
+
+    public function testInvalidArgumentMessageWithoutCredentials(): void
+    {
+        $this->writeApi->options->proxy = 'http://proxy:8080';
+        $this->writeApi->options->org = null;
+
+        try {
+            $this->writeApi->write('h2o,location=west value=33i 15');
+            self::fail('InvalidArgumentException expected');
+        } catch (InvalidArgumentException $e) {
+            self::assertStringContainsString('url=http://localhost:8086', $e->getMessage());
+            self::assertStringContainsString('proxy=http://proxy:8080', $e->getMessage());
+        }
+    }
+
     public function testDefaultVerifySSL(): void
     {
         $guzzle = $this->property_value($this->property_value($this->writeApi->http, 'client'), 'httpClient');
 
+        self::assertInstanceOf(\GuzzleHttp\Client::class, $guzzle);
         self::assertTrue($guzzle->getConfig()['verify']);
     }
 
@@ -98,6 +168,7 @@ class DefaultApiTest extends BasicTest
 
         $guzzle = $this->property_value($this->property_value($client->createQueryApi()->http, 'client'), 'httpClient');
 
+        self::assertInstanceOf(\GuzzleHttp\Client::class, $guzzle);
         self::assertFalse($guzzle->getConfig()['verify']);
 
         $client->close();
@@ -118,6 +189,25 @@ class DefaultApiTest extends BasicTest
 
         self::assertEquals('Token my-token', $this->getHeader($this->requests[0]['request']));
         self::assertEquals('Token my-token', $this->getHeader($this->requests[1]['request']));
+    }
+
+    public function testDisabledRedirectByEmptyArray(): void
+    {
+        $this->writeApi->options->allowRedirects = [];
+        $this->writeApi->http = $this->writeApi->configuredClient(new \GuzzleHttp\Client([
+            'handler' => \GuzzleHttp\HandlerStack::create($this->mockHandler),
+        ]));
+        $this->mockHandler->append(
+            new Response(
+                307,
+                ['location' => 'http://localhost:8086']
+            ),
+            new Response(204, [], "{\"status\": \"pass\"}")
+        );
+
+        $this->expectException(ApiException::class);
+
+        $this->writeApi->write('h2o,location=west value=33i 15');
     }
 
     public function testJsonBodyWithMessageReturnsMessage(): void
@@ -141,10 +231,10 @@ class DefaultApiTest extends BasicTest
     }
 
     /**
-     * @param Request $request with headers
+     * @param RequestInterface $request with headers
      * @return string Authorization headers
      */
-    private function getHeader(Request $request): string
+    private function getHeader(RequestInterface $request): string
     {
         return implode(' ', $request->getHeaders()['Authorization']);
     }

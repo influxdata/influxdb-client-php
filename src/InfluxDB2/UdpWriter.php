@@ -1,6 +1,5 @@
 <?php
 
-
 namespace InfluxDB2;
 
 /**
@@ -23,36 +22,60 @@ namespace InfluxDB2;
  *   $writer = $client->createUdpWriter();
  *   // Write parameter matches WriterApi, so you can write strings, Point objects, arrays
  *   $writer->write('h2o,location=west value=33i 15');
+ *
+ * @phpstan-import-type ClientOptionsArray from ClientOptions
  */
 class UdpWriter implements Writer
 {
-    public $options = [];
+    public ClientOptions $options;
+    private string $host;
+    /** @var int<1, 65535> $port */
+    private int $port;
+    private int $socketDomain;
 
     /**
-     * @var resource
+     * Socket resource (PHP 7.4) or Socket object (PHP 8.0+), is_resource() cannot be used to check it
+     * @var resource|null
      */
-    protected $socket;
+    protected $socket = null;
 
     /**
      * UdpWriter constructor.
-     * @param array $options
-     * @throws \Exception
+     * @param ClientOptionsArray|ClientOptions $options client options, array is deprecated, use ClientOptions
+     * @throws \Exception when UDP options are not set
+     * @throws \InvalidArgumentException when UDP options are invalid
      */
     public function __construct($options)
     {
-        $this->options = $options;
-        if (empty($this->options['udpPort'])) {
-            throw new \Exception('udpPort option does not specified');
+        $this->options = clone ClientOptions::from($options);
+        if ($this->options->udpPort === null) {
+            throw new \Exception('udpPort option is not specified');
         }
-        if (empty($this->options['udpHost'])) {
-            $this->options['udpHost'] = parse_url($this->options['url'], PHP_URL_HOST);
+        $port = $this->options->udpPort;
+        if ($port < 1 || $port > 65535) {
+            throw new \InvalidArgumentException('udpPort must be an integer between 1 and 65535');
         }
+        $host = $this->options->getUdpHost();
+        if ($host === null) {
+            throw new \InvalidArgumentException('UDP host cannot be determined, specify udpHost option');
+        }
+        $ipVersion = $this->options->ipVersion;
+        if ($ipVersion === null) {
+            // IPv6 is used for IPv6 address (e.g. from url http://[::1]:8086), IPv4 otherwise
+            $ipVersion = filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false ? 6 : 4;
+        }
+        if ($ipVersion !== 4 && $ipVersion !== 6) {
+            throw new \InvalidArgumentException('ipVersion must be 4 or 6');
+        }
+        $this->host = $host;
+        $this->port = $port;
+        $this->socketDomain = $ipVersion === 6 ? AF_INET6 : AF_INET;
     }
 
     /**
      * @inheritDoc
      */
-    public function write($data)
+    public function write($data): void
     {
         $payload = WritePayloadSerializer::generatePayload($data);
         if (empty($payload)) {
@@ -72,55 +95,44 @@ class UdpWriter implements Writer
      * @return false|int
      * @throws \Exception
      */
-    protected function writeSocket($payload)
+    protected function writeSocket(string $payload)
     {
-        $bytesSent = false;
-        if ($socket = $this->getSocket()) {
-            $bytesSent = socket_sendto($socket, $payload, strlen($payload), 0, $this->options['udpHost'], $this->options['udpPort']);
-        }
-        return $bytesSent;
+        return socket_sendto(
+            $this->getSocket(),
+            $payload,
+            strlen($payload),
+            0,
+            $this->host,
+            $this->port
+        );
     }
 
     /**
      * Create (if not exists) socket to write UDP datagrams
-     * @return false|resource
+     * @return resource Socket resource (PHP 7.4) or Socket object (PHP 8.0+)
      * @throws \Exception
      */
     protected function getSocket()
     {
-        if (empty($this->socket)) {
-            $this->socket = socket_create($this->getConfiguredInetVersion(), SOCK_DGRAM, SOL_UDP);
+        if ($this->socket === null) {
+            $socket = socket_create($this->socketDomain, SOCK_DGRAM, SOL_UDP);
+            if ($socket === false) {
+                throw new \Exception('Unable to create socket: ' . socket_strerror(socket_last_error()));
+            }
+            $this->socket = $socket;
         }
         return $this->socket;
     }
 
     /**
-     * @throws \Exception
-     * @return int socket domain constant
-     */
-    private function getConfiguredInetVersion()
-    {
-        $configuredIpVersion = $this->options['ipVersion'] ?? 4;
-
-        switch ($configuredIpVersion) {
-            case 4:
-                return AF_INET;
-            case 6:
-                return AF_INET6;
-            default:
-                throw new \Exception('ipVersion option invalid!');
-        }
-    }
-
-    /**
      * Closes connection
      */
-    public function close()
+    public function close(): void
     {
-        if (isset($this->socket)) {
+        if ($this->socket !== null) {
             socket_close($this->socket);
-
-            $this->socket = null;
         }
+
+        $this->socket = null;
     }
 }

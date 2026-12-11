@@ -93,11 +93,19 @@ class PointTest extends TestCase
 
     public function testNonStringableTag(): void
     {
-        $this->expectWarning();
-        $this->expectWarningMessage('Tag value for key test cannot be converted to string');
-        $point = new Point("data", ['test' => []]);
+        $warnings = [];
+        set_error_handler(function (int $errno, string $errstr) use (&$warnings): bool {
+            $warnings[] = $errstr;
+            return true;
+        }, E_USER_WARNING);
+        try {
+            $point = new Point("data", ['test' => []]);
+            $point->toLineProtocol();
+        } finally {
+            restore_error_handler();
+        }
 
-        $point->toLineProtocol();
+        self::assertSame(['Tag value for key test cannot be converted to string'], $warnings);
     }
 
     public function testEqualSignEscaping(): void

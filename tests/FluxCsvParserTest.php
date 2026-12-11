@@ -3,6 +3,7 @@
 namespace InfluxDB2Test;
 
 use Exception;
+use InfluxDB2\FluxColumn;
 use InfluxDB2\FluxCsvParser;
 use InfluxDB2\FluxCsvParserException;
 use InfluxDB2\FluxQueryError;
@@ -12,6 +13,19 @@ use PHPUnit\Framework\TestCase;
 
 class FluxCsvParserTest extends TestCase
 {
+    public function testGroupKeyIgnoresColumnsWithoutGroup(): void
+    {
+        $table = new FluxTable();
+        $table->columns[] = new FluxColumn(0, 'host', 'string', true);
+        $table->columns[] = new FluxColumn(1, 'value', 'long', null);
+        $table->columns[] = new FluxColumn(2, 'region', 'string', false);
+
+        $groupKey = $table->getGroupKey();
+
+        self::assertCount(1, $groupKey);
+        self::assertEquals('host', $groupKey[0]->label);
+    }
+
     public function testMultipleValues(): void
     {
         $data = "#datatype,string,long,dateTime:RFC3339,dateTime:RFC3339,string,string,string,string,long,long,string\n" .
@@ -149,6 +163,27 @@ class FluxCsvParserTest extends TestCase
 
         self::assertEquals($binaryData, $records[0]->values['value']);
         self::assertNull($records[1]->values['value']);
+    }
+
+    public function testMappingInvalidBase64Binary(): void
+    {
+        $data = "#datatype,string,long,base64Binary\n" .
+            "#group,false,false,false\n" .
+            "#default,_result,,\n" .
+            ",result,table,value\n" .
+            ",,0,not*base64\n";
+
+        $tables = (new FluxCsvParser($data))->parse()->tables;
+
+        // base64Binary values are decoded in strict mode
+        self::assertFalse($tables[0]->records[0]->values['value']);
+    }
+
+    public function testTablesAreInitializedInStreamMode(): void
+    {
+        $parser = new FluxCsvParser("#datatype,string,long\n", true);
+
+        self::assertSame([], $parser->tables);
     }
 
     public function testMappingDuration(): void
@@ -465,6 +500,10 @@ class FluxCsvParserTest extends TestCase
         self::assertEquals(25.3, $tables[0]->records[0]->row[7]);
     }
 
+    /**
+     * @param array<int, FluxColumn> $columnHeaders
+     * @param array<int, bool> $values
+     */
     private function assertColumns(array $columnHeaders, array $values): void
     {
         $i = 0;
@@ -474,6 +513,9 @@ class FluxCsvParserTest extends TestCase
         }
     }
 
+    /**
+     * @param array<FluxTable> $tables
+     */
     private function assertMultipleRecords(array $tables): void
     {
         #Record 1

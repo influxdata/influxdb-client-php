@@ -5,6 +5,7 @@ namespace InfluxDB2Test;
 use DateInterval;
 use DateTime;
 use GuzzleHttp\Psr7\Response;
+use InfluxDB2\FluxTable;
 use InfluxDB2\Model\Query;
 
 require_once('BasicTest.php');
@@ -33,6 +34,17 @@ class QueryApiTest extends BasicTest
         );
 
         self::assertEquals(QueryApiTest::SUCCESS_DATA, $result);
+    }
+
+    public function testQueryRawEmptyOrgUsesDefault(): void
+    {
+        $this->mockHandler->append(new Response(204, [], QueryApiTest::SUCCESS_DATA));
+
+        $this->queryApi->queryRaw('from(bucket:"my-bucket") |> range(start: -1h)', '');
+
+        $request = $this->mockHandler->getLastRequest();
+        self::assertNotNull($request);
+        self::assertEquals('org=my-org', $request->getUri()->getQuery());
     }
 
     public function testQuery(): void

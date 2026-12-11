@@ -4,22 +4,27 @@ namespace InfluxDB2;
 
 use Exception;
 use InfluxDB2\Model\HealthCheck;
+use InfluxDB2\Model\WritePrecision;
 use InfluxDB2\Service\InvokableScriptsService;
 use InfluxDB2\Service\PingService;
 use ReflectionClass;
 use ReflectionException;
 use RuntimeException;
 
+/**
+ * @phpstan-import-type ClientOptionsArray from ClientOptions
+ */
 class Client
 {
     /**
      * Client version updated by: 'make release VERSION=1.5.0'
      */
-    const VERSION = 'dev';
+    public const VERSION = 'dev';
 
-    public $options;
-    public $closed = false;
-    private $autoCloseable = array();
+    public ClientOptions $options;
+    public bool $closed = false;
+    /** @var array<WriteApi> */
+    private array $autoCloseable = array();
 
     /**
      * Client constructor.
@@ -43,24 +48,27 @@ class Client
      * Client can be configured with following properties:
      *
      * - url: InfluxDB server API url (ex. http://localhost:8086).
-     * - token: auth token
+     * - token: auth token, not required for UDP Writer
      * - bucket: destination bucket for writes
      * - org: organization bucket for writes
      * - precision: precision for the unix timestamps within the body line-protocol
-     * - verifySSL: Turn on/off SSL certificate verification. Set to `false` to disable certificate verification.
+     * - verifySSL: Turn on/off SSL certificate verification. Set to `false` to disable certificate verification
+     *   or to a path to a CA bundle.
      * - debug: enable verbose logging of http requests
      * - logFile: log output
      * - tags: default tags
      * - timeout: The number of seconds to wait while trying to connect to a server. Use 0 to wait indefinitely.
      * - proxy: Pass a string to specify an HTTP proxy, or an array to specify different proxies for different protocols.
      * - allow_redirects: Describes the redirect behavior for requests.
+     * - udpHost: Host for the UDP Writer, the host from url is used when not specified.
+     * - udpPort: Port for the UDP Writer.
      * - ipVersion: Specifies which version of IP to use, supports 4 and 6 as possible values (UDP Writer).
      *
-     * @param array $options
+     * @param ClientOptionsArray|ClientOptions $options Client options
      */
-    public function __construct(array $options)
+    public function __construct($options)
     {
-        $this->options = $options;
+        $this->options = ClientOptions::from($options);
     }
 
     /**
@@ -69,8 +77,17 @@ class Client
      *          'writeType' => methods of write (WriteType::SYNCHRONOUS - default, WriteType::BATCHING)
      *          'batchSize' => the number of data point to collect in batch
      *      ]
-     * @param array|null $writeOptions Array containing the write parameters (See above)
-     * @param array|null $pointSettings Array of default tags
+     * @param array{
+     *      writeType?: WriteType::SYNCHRONOUS|WriteType::BATCHING,
+     *      batchSize?: int,
+     *      retryInterval?: int,
+     *      maxRetries?: int,
+     *      maxRetryDelay?: int,
+     *      maxRetryTime?: int,
+     *      exponentialBase?: int,
+     *      jitterInterval?: int,
+     *  }|null $writeOptions Array containing the write parameters (See above)
+     * @param array<string, string>|null $pointSettings Array of default tags
      * @return WriteApi
      */
     public function createWriteApi(?array $writeOptions = null, ?array $pointSettings = null): WriteApi
@@ -137,7 +154,7 @@ class Client
     /**
      * Close all connections into InfluxDB
      */
-    public function close()
+    public function close(): void
     {
         $this->closed = true;
 
@@ -150,10 +167,11 @@ class Client
     /**
      * Creates the instance of api service
      *
-     * @param  $serviceClass
-     * @return object service instance
+     * @template C of object
+     * @param class-string<C> $serviceClass
+     * @return C service instance
      */
-    public function createService($serviceClass)
+    public function createService(string $serviceClass): object
     {
         try {
             $class = new ReflectionClass($serviceClass);

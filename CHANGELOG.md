@@ -1,5 +1,38 @@
 ## 3.10.0 [unreleased]
 
+### Breaking Changes
+
+1. [#178](https://github.com/influxdata/influxdb-client-php/pull/178): PHP minimum version is PHP 7.4.
+   - Client options are represented by `InfluxDB2\ClientOptions` instead of an array. `Client::$options` is an instance
+     of `ClientOptions`, array access (e.g. `$client->options['bucket']`) is still supported, but deprecated.
+     Only reading, writing, `isset()` and `unset()` of known options are supported: nested writes
+     (e.g. `$client->options['tags']['id'] = '1'`) have no effect, unknown options are ignored and array functions,
+     operators and `foreach` cannot be used with the options.
+   - Constructors of `DefaultApi` and its descendants (`WriteApi`, `QueryApi`, ...) and `UdpWriter` accept
+     `ClientOptions`. Passing an array is still supported, but deprecated. Use factory methods of `Client`
+     (e.g. `Client::createWriteApi()`) or `ClientOptions::fromArray()`.
+   - `url` option must be a valid URL with scheme and host. It is required also for `UdpWriter`, even if `udpHost` is set.
+   - Options passed as an array (or set by array access) are validated by `ClientOptions::fromArray()`, invalid values
+     throw `InvalidArgumentException`. Numeric strings and other scalar values (e.g. from environment variables) are
+     converted to the expected type, `null`, `''` and `false` (except for boolean options) mean that the option is not set.
+     Properties of `ClientOptions` are not validated. UDP options (`udpPort`, `ipVersion`) are validated when
+     `UdpWriter` is created.
+   - `token` option is optional, the `Authorization` header is not sent when it is not set.
+   - `timeout` option is a float.
+   - `base64Binary` values in query results are decoded in strict mode, invalid values are returned as `false`.
+   - Each API (`WriteApi`, `QueryApi`, `UdpWriter`, ...) has its own copy of the options, changes of
+     `Client::$options` do not affect already created APIs (same as with the array options).
+   - `UdpWriter::$options` is an instance of `ClientOptions`. The UDP host derived from `url` is available
+     via `ClientOptions::getUdpHost()`, the `udpHost` option is not set implicitly anymore.
+     When `ipVersion` is not set, IPv6 is used for an IPv6 host (e.g. `http://[::1]:8086`), IPv4 otherwise.
+   - Typed properties, parameters and return types were added to public classes and interfaces. Classes implementing
+     `InfluxDB2\Writer` or extending client classes must use compatible signatures (e.g. `write($data): void`).
+     Changed signatures include `DefaultApi::get()`, `DefaultApi::post()`, `DefaultApi::log()` and `WriteRetry::__construct()`.
+
+### Features
+
+1. [#178](https://github.com/influxdata/influxdb-client-php/pull/178): Add PHP 7.4 typehints.
+
 ### CI
 
 1. [180](https://github.com/influxdata/influxdb-client-php/pull/180): Use PHP 8.5 as reference build.
